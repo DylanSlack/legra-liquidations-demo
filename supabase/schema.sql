@@ -1,0 +1,103 @@
+-- =====================================================================
+-- Legra Liquidations — base de datos (Supabase)
+-- Pegar completo en: Supabase > SQL Editor > New query > Run
+-- =====================================================================
+
+-- 1) Administradores del panel (por correo)
+create table if not exists public.admins (
+  email text primary key
+);
+
+create or replace function public.is_admin()
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (select 1 from public.admins a where lower(a.email) = lower(auth.jwt() ->> 'email'));
+$$;
+
+-- 2) Productos
+create table if not exists public.products (
+  id          text primary key,
+  title       text not null,
+  category    text,
+  kind        text default 'pallet',          -- pallet | tote | box | item | truckload
+  condition   text default '',
+  price       numeric,                         -- null = "Ask for price"
+  price_from  boolean default false,           -- muestra "Starting at"
+  msrp        numeric,
+  units_label text default '',
+  quantity    integer,                         -- null = no se muestra
+  status      text default 'available' check (status in ('available','reserved','sold','hidden')),
+  hot         boolean default false,
+  featured    boolean default false,
+  description text default '',
+  manifest    jsonb default '[]'::jsonb,
+  images      text[] default '{}',
+  sort        integer default 50,
+  created_at  timestamptz default now(),
+  updated_at  timestamptz default now()
+);
+
+-- 3) Ajustes de la tienda (una sola fila, id = 1)
+create table if not exists public.settings (
+  id   integer primary key default 1 check (id = 1),
+  data jsonb not null default '{}'::jsonb
+);
+
+-- 4) Pedidos (los crea la tienda cuando el cliente envía su carrito)
+create table if not exists public.orders (
+  id            uuid primary key default gen_random_uuid(),
+  created_at    timestamptz default now(),
+  customer_name text,
+  phone         text,
+  fulfillment   text,
+  zip           text,
+  note          text,
+  items         jsonb default '[]'::jsonb,
+  subtotal      numeric,
+  status        text default 'new' check (status in ('new','confirmed','paid','done','cancelled'))
+);
+
+-- 5) Seguridad (RLS)
+alter table public.admins   enable row level security;
+alter table public.products enable row level security;
+alter table public.settings enable row level security;
+alter table public.orders   enable row level security;
+
+drop policy if exists "admins: solo admins leen" on public.admins;
+create policy "admins: solo admins leen" on public.admins for select using (public.is_admin());
+
+drop policy if exists "products: publico lee visibles" on public.products;
+create policy "products: publico lee visibles" on public.products for select using (status <> 'hidden' or public.is_admin());
+drop policy if exists "products: admin escribe" on public.products;
+create policy "products: admin escribe" on public.products for all using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "settings: publico lee" on public.settings;
+create policy "settings: publico lee" on public.settings for select using (true);
+drop policy if exists "settings: admin escribe" on public.settings;
+create policy "settings: admin escribe" on public.settings for all using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "orders: cualquiera crea pedido nuevo" on public.orders;
+create policy "orders: cualquiera crea pedido nuevo" on public.orders for insert with check (status = 'new');
+drop policy if exists "orders: admin lee" on public.orders;
+create policy "orders: admin lee" on public.orders for select using (public.is_admin());
+drop policy if exists "orders: admin actualiza" on public.orders;
+create policy "orders: admin actualiza" on public.orders for update using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "orders: admin borra" on public.orders;
+create policy "orders: admin borra" on public.orders for delete using (public.is_admin());
+
+-- 6) Fotos de productos (Storage)
+insert into storage.buckets (id, name, public)
+values ('product-images', 'product-images', true)
+on conflict (id) do nothing;
+
+drop policy if exists "fotos: admin sube" on storage.objects;
+create policy "fotos: admin sube" on storage.objects for insert with check (bucket_id = 'product-images' and public.is_admin());
+drop policy if exists "fotos: admin cambia" on storage.objects;
+create policy "fotos: admin cambia" on storage.objects for update using (bucket_id = 'product-images' and public.is_admin());
+drop policy if exists "fotos: admin borra" on storage.objects;
+create policy "fotos: admin borra" on storage.objects for delete using (bucket_id = 'product-images' and public.is_admin());
+
+-- 7) Quién puede entrar al panel (cambia/agrega correos)
+insert into public.admins (email) values ('dylanslack12.ro@gmail.com') on conflict do nothing;
+-- insert into public.admins (email) values ('correo-del-cliente@gmail.com') on conflict do nothing;

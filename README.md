@@ -1,3 +1,103 @@
-# Legra Liquidations — Demo
+# Legra Liquidations — Tienda + Panel
 
-Demo storefront (single static page). Built by Arasoft Solutions.
+Tienda en línea para **Legra Liquidations** (pallets, totes, scooters y más) con panel administrativo.
+Hecho por **Arasoft Solutions**.
+
+- **Tienda:** `/` (en inglés, para los clientes en EE. UU.)
+- **Panel:** `/admin` (en español, pensado para usarse desde el celular)
+
+Es un sitio estático: no necesita compilar nada. Vercel o Netlify lo publican tal cual.
+
+---
+
+## Cómo está armado
+
+```
+index.html            Tienda
+admin/index.html      Panel administrativo
+css/                  Estilos (store.css, store-extra.css, admin.css, fonts.css)
+js/config.js          << Aquí se conecta Supabase (URL + llave pública)
+js/data.js            Capa de datos: Supabase (modo en vivo) o JSON (modo demo)
+js/store.js           Lógica de la tienda
+js/admin.js           Lógica del panel
+js/icons.js           Íconos SVG (sin emojis)
+data/products.json    Productos del modo demo
+data/settings.json    Ajustes del modo demo (WhatsApp, anuncios, FAQ, categorías…)
+assets/               Fotos, logo, flyer y fuentes
+supabase/schema.sql   Tablas, seguridad (RLS) y bucket de fotos
+supabase/seed.sql     Carga los productos y ajustes actuales a Supabase
+```
+
+## Los dos modos
+
+**Modo demo (como está ahora).** `js/config.js` está vacío.
+- La tienda lee `data/products.json` y `data/settings.json`.
+- El panel funciona completo (agregar, editar, fotos, pedidos, ajustes), pero **los cambios solo se guardan en el navegador donde se hicieron**. Los clientes no los ven.
+- Para publicar cambios hechos en demo: Panel > Ajustes > **Exportar datos**, y reemplazar `data/products.json` y `data/settings.json` en el repo.
+
+**Modo en vivo (Supabase).** Cuando `js/config.js` tiene la URL y la llave:
+- Todo lo que se haga en el panel se publica al instante para los clientes.
+- Las fotos se suben a Supabase Storage.
+- Los pedidos del carrito quedan guardados en el panel.
+- El panel pide correo y contraseña reales.
+
+---
+
+## Paso a paso para pasar a modo en vivo
+
+> Tu organización de Supabase (plan gratis) ya está en el límite de 2 proyectos. Opciones: pausar o borrar un proyecto viejo, o crear el proyecto en otra cuenta/organización (por ejemplo una cuenta nueva solo para clientes de Arasoft).
+
+1. **Crear el proyecto** en https://supabase.com/dashboard → *New project* → nombre `legra-liquidations`, región **East US** (está en New Jersey).
+2. **Crear las tablas:** en el proyecto, *SQL Editor* → *New query* → pegar todo `supabase/schema.sql` → **Run**.
+   - Antes de correrlo, al final del archivo revisa los correos que van a poder entrar al panel (`admins`). Ya está el tuyo; agrega el del cliente si quieres.
+3. **Cargar los productos actuales:** *New query* → pegar `supabase/seed.sql` → **Run**.
+4. **Crear los usuarios del panel:** *Authentication* → *Users* → *Add user* → *Create new user* con el mismo correo que pusiste en `admins` y una contraseña. Marca *Auto Confirm User*.
+5. **Copiar las llaves:** *Project Settings* → *API*. Copia **Project URL** y la llave **anon / publishable** (NO la `service_role`).
+6. **Pegarlas** en `js/config.js`:
+   ```js
+   window.LEGRA_CONFIG = {
+     supabaseUrl: "https://xxxx.supabase.co",
+     supabaseAnonKey: "eyJ... o sb_publishable_...",
+     imageBucket: "product-images"
+   };
+   ```
+7. **Subir el cambio** a GitHub (`main`). Vercel publica solo en ~30 segundos.
+8. Entrar a `/admin` con el correo y la contraseña del paso 4. La etiqueta arriba debe decir **En vivo**.
+
+La llave anon es pública por diseño (va en el navegador). Lo que protege los datos son las reglas RLS de `schema.sql`: el público solo puede **ver** productos y **crear** pedidos nuevos; solo los correos en `admins` pueden editar.
+
+---
+
+## Cómo compran los clientes (por ahora)
+
+1. Agregan productos al carrito.
+2. Ponen nombre, teléfono, si recogen o quieren delivery.
+3. Se abre **WhatsApp** con el pedido escrito, dirigido al número de *Ajustes > WhatsApp*.
+4. En modo en vivo el pedido también queda en *Panel > Pedidos*, donde se marca Confirmado → Pagado → Entregado. Al marcarlo pagado, el panel ofrece marcar los productos como vendidos.
+
+**Pendiente (fase siguiente):** pagos en línea con Stripe (tarjeta, Apple Pay, Google Pay). Se hace con una Edge Function de Supabase y la cuenta de Stripe del cliente.
+
+## Datos que faltan del cliente
+
+- Confirmar que el WhatsApp de pedidos es `+1 (908) 413-0234`.
+- Dirección o zona de la bodega, horario de recogida, correo.
+- Links de Whatnot, Instagram, Facebook y TikTok.
+- Precio del pallet de zapatos (ahora sale "Ask for price").
+- Condición de cada producto (nuevo, open box, returns…) y cantidades de totes.
+- Fechas de los próximos shows de Whatnot.
+- Políticas: devoluciones, delivery/envíos.
+
+Todo eso se llena desde **Panel > Ajustes** y **Panel > Productos**, sin tocar código.
+
+## Probar en tu computadora
+
+Hace falta un servidor local (abrir el `index.html` con doble clic no carga los datos):
+
+```bash
+python -m http.server 8000
+# abrir http://localhost:8000  y  http://localhost:8000/admin
+```
+
+## Hosting
+
+El plan gratis de Vercel (Hobby) es solo para uso no comercial. Para la tienda en producción conviene **Netlify** (su plan gratis permite uso comercial) o Vercel Pro. Como el sitio es estático, en Netlify basta con conectar el repo; no hay comando de build y la carpeta a publicar es la raíz.
