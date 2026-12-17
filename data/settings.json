@@ -20,19 +20,73 @@
   ],
   "shows": [],
   "categories": [
-    {"id": "pallets", "name": "Pallets & Lots", "short": "Pallets", "icon": "layers"},
-    {"id": "shoes", "name": "Footwear", "short": "Footwear", "icon": "shoe"},
-    {"id": "rideables", "name": "Scooters & E-Bikes", "short": "Scooters", "icon": "scooter"},
-    {"id": "kids", "name": "Kids & Toys", "short": "Kids", "icon": "gift"},
-    {"id": "home", "name": "Home & Furniture", "short": "Home", "icon": "sofa"},
-    {"id": "kitchen", "name": "Kitchen", "short": "Kitchen", "icon": "kitchen"}
+    {
+      "id": "discount",
+      "name": "Discounted Items",
+      "short": "Discounted",
+      "icon": "tag"
+    },
+    {
+      "id": "pallets",
+      "name": "Pallets & Lots",
+      "short": "Pallets",
+      "icon": "layers"
+    },
+    {
+      "id": "shoes",
+      "name": "Footwear",
+      "short": "Footwear",
+      "icon": "shoe"
+    },
+    {
+      "id": "rideables",
+      "name": "Scooters & E-Bikes",
+      "short": "Scooters",
+      "icon": "scooter"
+    },
+    {
+      "id": "kids",
+      "name": "Kids & Toys",
+      "short": "Kids",
+      "icon": "gift"
+    },
+    {
+      "id": "home",
+      "name": "Home & Furniture",
+      "short": "Home",
+      "icon": "sofa"
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchen",
+      "short": "Kitchen",
+      "icon": "kitchen"
+    }
   ],
   "faq": [
-    ["What's the difference between a pallet, a tote and a single item?", "Pallets are full loads of mixed or same-category merchandise. Totes are smaller bins that are easier to move and resell. Single items (like scooters and e-bikes) are sold one by one."],
-    ["Where does the merchandise come from?", "Customer returns, overstock and shelf pulls from major U.S. retailers and online marketplaces. Brands vary by load."],
-    ["How do I order?", "Add what you want to the cart and send your order. We confirm availability, payment and pickup time with you directly on WhatsApp."],
-    ["Can I pick up my order?", "Yes, pickup is by appointment. For pallets, bring a truck, trailer or van with enough room."],
-    ["Do you deliver or ship?", "Ask us about delivery options for your area when you send your order."],
-    ["What condition are the items in?", "Condition is noted on each listing when we know it. Message us with any questions before you buy."]
+    [
+      "What's the difference between a pallet, a tote and a single item?",
+      "Pallets are full loads of mixed or same-category merchandise. Totes are smaller bins that are easier to move and resell. Single items (like scooters and e-bikes) are sold one by one."
+    ],
+    [
+      "Where does the merchandise come from?",
+      "Customer returns, overstock and shelf pulls from major U.S. retailers and online marketplaces. Brands vary by load."
+    ],
+    [
+      "How do I order?",
+      "Add what you want to the cart and send your order. We confirm availability, payment and pickup time with you directly on WhatsApp."
+    ],
+    [
+      "Can I pick up my order?",
+      "Yes, pickup is by appointment. For pallets, bring a truck, trailer or van with enough room."
+    ],
+    [
+      "Do you deliver or ship?",
+      "Ask us about delivery options for your area when you send your order."
+    ],
+    [
+      "What condition are the items in?",
+      "Condition is noted on each listing when we know it. Message us with any questions before you buy."
+    ]
   ]
 }
