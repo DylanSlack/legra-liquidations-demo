@@ -182,6 +182,41 @@
       demo.orders = demo.orders.filter(x => x.id !== id); writeLS();
     },
 
+    /* ---------- analítica ---------- */
+    // type: visit | view | cart | order | contact
+    track(type, extra = {}) {
+      try {
+        const ss = sessionStorage;
+        let sid = ss.getItem('legra_sid'); if (!sid) { sid = Math.random().toString(36).slice(2, 12); ss.setItem('legra_sid', sid); }
+        if (type === 'visit') { if (ss.getItem('legra_visited')) return; ss.setItem('legra_visited', '1'); }
+        if (type === 'view' && extra.product_id) { const k = 'legra_v_' + extra.product_id; if (ss.getItem(k)) return; ss.setItem(k, '1'); }
+        let src = ss.getItem('legra_src');
+        if (!src) {
+          const q = new URLSearchParams(location.search), r = (document.referrer || '').toLowerCase(), u = (q.get('utm_source') || '').toLowerCase();
+          const s = u || r;
+          src = /instagram|ig\b/.test(s) ? 'instagram' : /facebook|fb\b|messenger/.test(s) ? 'facebook' : /whatsapp|wa\.me/.test(s) ? 'whatsapp' : /tiktok/.test(s) ? 'tiktok' : /whatnot/.test(s) ? 'whatnot' : /google|bing|yahoo|duckduckgo/.test(s) ? 'google' : (r && !r.includes(location.host)) ? 'other' : 'direct';
+          ss.setItem('legra_src', src);
+        }
+        const ev = { type, product_id: extra.product_id || null, value: extra.value ?? null, source: src, device: matchMedia('(max-width: 820px)').matches ? 'mobile' : 'desktop', session_id: sid, created_at: new Date().toISOString() };
+        if (LIVE) { init().then(() => sb.from('events').insert(ev)).catch(() => {}); return; }
+        const all = JSON.parse(localStorage.getItem('legra_events') || '[]'); all.push(ev);
+        localStorage.setItem('legra_events', JSON.stringify(all.slice(-3000)));
+      } catch (e) { /* la analítica nunca rompe la tienda */ }
+    },
+    async events(days = 90) {
+      await init();
+      const since = new Date(Date.now() - days * 864e5).toISOString();
+      if (LIVE) {
+        const out = []; let from = 0;
+        for (;;) {
+          const { data, error } = await sb.from('events').select('type,product_id,value,source,device,session_id,created_at').gte('created_at', since).order('created_at').range(from, from + 999);
+          if (error) throw error; out.push(...data); if (data.length < 1000) break; from += 1000;
+        }
+        return out;
+      }
+      try { return JSON.parse(localStorage.getItem('legra_events') || '[]').filter(e => e.created_at >= since); } catch (e) { return []; }
+    },
+
     /* ---------- sesión ---------- */
     async user() {
       await init();

@@ -114,3 +114,26 @@ create policy "manifiestos: admin borra" on storage.objects for delete using (bu
 -- 7) Quién puede entrar al panel (cambia/agrega correos)
 insert into public.admins (email) values ('dylanslack12.ro@gmail.com') on conflict do nothing;
 -- insert into public.admins (email) values ('correo-del-cliente@gmail.com') on conflict do nothing;
+
+-- 9) Analítica: visitas, vistas de producto, carrito, pedidos y contactos.
+--    Cualquiera puede registrar un evento (solo insertar); solo el admin los lee.
+create table if not exists public.events (
+  id          bigint generated always as identity primary key,
+  type        text not null check (type in ('visit','view','cart','order','contact')),
+  product_id  text,
+  value       numeric,
+  source      text check (source is null or length(source) <= 20),
+  device      text check (device is null or device in ('mobile','desktop')),
+  session_id  text check (session_id is null or length(session_id) <= 20),
+  created_at  timestamptz not null default now()
+);
+create index if not exists events_created_idx on public.events (created_at);
+alter table public.events enable row level security;
+
+drop policy if exists "eventos: cualquiera registra" on public.events;
+create policy "eventos: cualquiera registra" on public.events for insert to anon, authenticated
+  with check (created_at > now() - interval '5 minutes' and created_at < now() + interval '5 minutes');
+drop policy if exists "eventos: admin lee" on public.events;
+create policy "eventos: admin lee" on public.events for select using (public.is_admin());
+drop policy if exists "eventos: admin borra" on public.events;
+create policy "eventos: admin borra" on public.events for delete using (public.is_admin());

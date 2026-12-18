@@ -19,7 +19,7 @@ const OST = Object.fromEntries(OSTATUS);
 const ICONS = ['layers', 'shoe', 'scooter', 'gift', 'sofa', 'kitchen', 'box', 'truck', 'tag', 'star'];
 
 let P = [], S = {}, O = [];
-let pFilter = { q: '', st: 'all' }, oFilter = 'open';
+let pFilter = { q: '', st: 'all', sort: 'recent' }, sel = null, oFilter = 'open';
 let dirty = false;
 
 /* ---------- ui helpers ---------- */
@@ -69,13 +69,15 @@ window.addEventListener('hashchange', async () => {
 });
 async function route() {
   lastHash = location.hash || '#/inicio';
-  const [, r, id] = lastHash.split('/');
+  const [, r0, id] = lastHash.split('/'); const r = (r0 || '').split('?')[0];
+  if (r !== 'productos') sel = null;
   window.scrollTo(0, 0);
   if (r === 'productos') return vProducts();
   if (r === 'producto') return vEdit(id);
   if (r === 'pedidos') return vOrders();
   if (r === 'pedido') return vOrder(id);
   if (r === 'ajustes') return vSettings();
+  if (r === 'analitica') return vAnalytics();
   return vHome();
 }
 
@@ -90,14 +92,14 @@ function vHome() {
   view.innerHTML = `
   <div class="hello"><small>${esc(S.store_name || 'Legra Liquidations')}</small><h2 class="hc">${hi}</h2>
     <div class="row"><a href="#/producto/nuevo" class="btn b-gold sm">${ic('plus')}Agregar producto</a><button class="btn sm" style="background:rgba(255,255,255,.12);color:#fff" id="shareStore">${ic('copy')}Copiar link de la tienda</button></div></div>
-  ${D.mode === 'demo' ? `<div class="warnbox sec"><b>Estás en modo demo.</b> Los cambios se guardan solo en este navegador y no los ven los clientes todavía. Cuando se conecte la base de datos, todo lo que hagas aquí se publica al instante.
-    <div class="row"><button class="btn sm b-ghost" id="expBtn">${ic('download')}Exportar datos</button><button class="btn sm b-ghost" id="rstBtn">${ic('refresh')}Reiniciar demo</button></div></div>` : ''}
+  ${D.mode === 'demo' ? `<div class="infobox sec">${ic('eye')}<span><b>Vista previa del panel.</b> Puede explorar todo con confianza: lo que cambie aquí no afecta la tienda todavía.</span></div>` : ''}
   <div class="stats">
     <a class="stat" href="#/productos?st=available"><span class="ic" style="background:#e3f6ee;color:#0b7a50">${ic('box')}</span><b>${av.length}</b><span>Disponibles</span></a>
     <a class="stat" href="#/pedidos"><span class="ic" style="background:#fde8ea;color:#b41822">${ic('receipt')}</span><b>${newO.length}</b><span>Pedidos nuevos</span></a>
     <a class="stat" href="#/productos?st=reserved"><span class="ic" style="background:#fff3d6;color:#8a5a00">${ic('clock')}</span><b>${res.length}</b><span>Apartados</span></a>
     <a class="stat" href="#/productos?st=sold"><span class="ic" style="background:#eceff5;color:#5b6782">${ic('check')}</span><b>${sold.length}</b><span>Vendidos</span></a>
   </div>
+  <a class="card sec wk" href="#/analitica" id="wk"><div class="ch-h"><h3>${ic('trend')}Últimos 7 días</h3><span class="lnk">Analítica ${ic('chev')}</span></div><div class="wk-b"><div class="loading" style="padding:18px"><div class="spin"></div></div></div></a>
   <div class="card sec row"><span class="ic" style="width:42px;height:42px;border-radius:12px;background:var(--mist);display:grid;place-items:center;font-size:20px;color:var(--navy)">${ic('dollar')}</span><div class="sp"><div class="sub" style="font-weight:700;text-transform:uppercase;font-size:12px;letter-spacing:.06em">Valor del inventario disponible</div><div class="hc" style="font-size:30px;color:var(--ink)">${money(val)}</div></div></div>
   ${noPhoto.length || noPrice.length ? `<div class="sec-t"><h3>${ic('alert')}Para revisar</h3></div><div class="plist">${[...noPhoto.map(p => [p, 'Sin fotos']), ...noPrice.map(p => [p, 'Sin precio (sale "Ask for price")'])].map(([p, w]) => rowHTML(p, w)).join('')}</div>` : ''}
   <div class="sec-t"><h3>${ic('receipt')}Últimos pedidos</h3><a href="#/pedidos">Ver todos ${ic('chev')}</a></div>
@@ -107,48 +109,102 @@ function vHome() {
   $('#shareStore').onclick = async () => { const u = new URL('../', location.href).href; try { await navigator.clipboard.writeText(u); toast('Link copiado'); } catch (e) { toast(u); } };
   if ($('#expBtn')) { $('#expBtn').onclick = exportData; $('#rstBtn').onclick = resetDemo; }
   bindRows();
+  loadEvents().then(() => {
+    VW = viewsBy(30); const st = stats(7), a = st.a, el = $('#wk .wk-b'); if (!el) return;
+    const mx = Math.max(1, ...st.daysArr.map(d => d.v));
+    el.innerHTML = `<div class="wk-n"><div><b>${nf(a.visit)}</b><span>visitas ${delta(a.visit, st.b.visit)}</span></div><div><b>${nf(a.view)}</b><span>vistas</span></div><div><b>${nf(a.order)}</b><span>pedidos</span></div></div><div class="spark">${st.daysArr.map(d => `<span title="${nf(d.v)}"><em><i style="height:${Math.max(4, d.v / mx * 100)}%"></i></em><small>${DOW[d.d.getDay()][0]}</small></span>`).join('')}</div>${evSample ? '<p class="hint" style="margin:8px 0 0">Datos de ejemplo</p>' : ''}`;
+  });
 }
 
 /* ---------- PRODUCTOS ---------- */
+let VW = {};
 function rowHTML(p, warn) {
-  const t = thumb(p), sold = p.status === 'sold';
-  return `<div class="pi" data-edit="${esc(p.id)}">
-    ${t ? `<img class="th" src="${t}" alt="" loading="lazy">` : `<div class="th empty">${ic('image')}</div>`}
-    <div class="mid"><h4>${esc(p.title || 'Sin título')}</h4><div class="meta">${esc(catName(p.category))} · ${KIND[p.kind] || ''}${typeof p.quantity === 'number' ? ' · ' + p.quantity + ' disp.' : ''}</div>
+  const t = thumb(p), sold = p.status === 'sold', hid = p.status === 'hidden', on = sel && sel.has(p.id), vw = VW[p.id] || 0;
+  return `<div class="pi ${sel ? 'selmode' : ''} ${on ? 'picked' : ''} ${sold ? 'is-sold' : ''}" data-edit="${esc(p.id)}">
+    ${sel ? `<span class="ck">${ic('check')}</span>` : ''}
+    <div class="thw">${t ? `<img class="th" src="${t}" alt="" loading="lazy">` : `<div class="th empty">${ic('image')}</div>`}${sold ? '<span class="sold-tag">Vendido</span>' : ''}</div>
+    <div class="mid"><h4>${esc(p.title || 'Sin título')}</h4><div class="meta">${esc(catName(p.category))}${typeof p.quantity === 'number' ? ' · ' + p.quantity + ' disp.' : ''}${vw ? ` · <span class="vw">${ic('eye')}${nf(vw)}</span>` : ''}</div>
       <div class="bot"><span class="pr">${p.price == null || p.price === '' ? 'Preguntar' : (p.price_from ? 'Desde ' : '') + money(p.price)}</span>${stPill(p.status)}${p.hot ? `<span class="pill" style="background:#fde8ea;color:#b41822">${ic('flame')}Hot</span>` : ''}${warn ? `<span class="pill" style="background:#fff3d6;color:#8a5a00">${esc(warn)}</span>` : ''}</div></div>
-    <div class="qa"><button class="qbtn ${sold ? 'on' : ''}" data-sold="${esc(p.id)}" aria-label="${sold ? 'Marcar disponible' : 'Marcar vendido'}" title="${sold ? 'Marcar disponible' : 'Marcar vendido'}">${ic(sold ? 'refresh' : 'check')}</button></div>
+    ${sel ? '' : `<div class="qa"><button class="qbtn ${sold ? 'on' : ''}" data-sold="${esc(p.id)}" aria-label="${sold ? 'Marcar disponible' : 'Marcar vendido'}" title="${sold ? 'Marcar disponible' : 'Marcar vendido'}">${ic(sold ? 'refresh' : 'check')}</button><button class="qbtn del" data-del="${esc(p.id)}" aria-label="Eliminar" title="Eliminar">${ic('trash')}</button></div>`}
   </div>`;
 }
+async function setStatus(ids, status) {
+  for (const id of ids) { const p = P.find(x => x.id === id); if (!p) continue; await D.saveProduct(Object.assign(clone(p), { status, quantity: status === 'available' && p.quantity === 0 ? 1 : p.quantity })); }
+  await reload(['p']);
+}
+async function delProducts(ids) {
+  const n = ids.length, one = n === 1 ? P.find(x => x.id === ids[0]) : null;
+  if (!await dialog({ title: n === 1 ? 'Eliminar producto' : `Eliminar ${n} productos`, text: n === 1 ? `"${one ? one.title : ''}" se quita de la tienda. No se puede deshacer.` : 'Se quitan de la tienda. No se puede deshacer.', ok: 'Eliminar', danger: true })) return false;
+  try { for (const id of ids) await D.deleteProduct(id); await reload(['p']); toast(n === 1 ? 'Producto eliminado' : n + ' productos eliminados'); return true; }
+  catch (er) { toast(errMsg(er), true); return false; }
+}
 function bindRows() {
-  $$('[data-edit]').forEach(el => el.onclick = e => { if (e.target.closest('[data-sold]')) return; location.hash = '#/producto/' + encodeURIComponent(el.dataset.edit); });
+  $$('[data-edit]').forEach(el => el.onclick = e => {
+    if (e.target.closest('[data-sold],[data-del]')) return;
+    if (sel) { const id = el.dataset.edit; sel.has(id) ? sel.delete(id) : sel.add(id); el.classList.toggle('picked'); updSel(); return; }
+    location.hash = '#/producto/' + encodeURIComponent(el.dataset.edit);
+  });
   $$('[data-sold]').forEach(b => b.onclick = async e => {
     e.stopPropagation(); const p = P.find(x => x.id === b.dataset.sold); if (!p) return;
     const toSold = p.status !== 'sold';
-    try { await D.saveProduct(Object.assign(clone(p), { status: toSold ? 'sold' : 'available', quantity: !toSold && p.quantity === 0 ? 1 : p.quantity })); await reload(['p']); route(); toast(toSold ? 'Marcado como vendido' : 'Disponible otra vez'); }
+    try { await setStatus([p.id], toSold ? 'sold' : 'available'); route(); toast(toSold ? 'Marcado como vendido' : 'Disponible otra vez'); }
     catch (er) { toast(errMsg(er), true); }
   });
+  $$('[data-del]').forEach(b => b.onclick = async e => { e.stopPropagation(); if (await delProducts([b.dataset.del])) route(); });
+}
+function updSel() {
+  const bar = $('#selbar'); if (!bar) return;
+  const n = sel ? sel.size : 0; $('#selN').textContent = n ? `${n} seleccionado${n > 1 ? 's' : ''}` : 'Toca los productos';
+  $$('#selbar [data-bulk]').forEach(b => b.disabled = !n);
 }
 function vProducts() {
   setNav('productos'); setTitle('Productos');
-  const qs = new URLSearchParams(location.hash.split('?')[1] || ''); if (qs.get('st')) pFilter.st = qs.get('st');
+  const qs = new URLSearchParams(location.hash.split('?')[1] || ''); if (qs.get('st')) pFilter.st = qs.get('st'); if (qs.get('sort')) pFilter.sort = qs.get('sort');
   const counts = { all: P.length }; STATUS.forEach(([k]) => counts[k] = P.filter(p => (p.status || 'available') === k).length);
   view.innerHTML = `
-  <div class="row" style="margin-bottom:4px"><h1 class="h1 hc sp">Productos</h1><a href="#/producto/nuevo" class="btn b-red sm">${ic('plus')}Nuevo</a></div>
-  <label class="search">${ic('search')}<input id="pq" placeholder="Buscar por nombre, categoría…" value="${esc(pFilter.q)}"></label>
+  <div class="row" style="margin-bottom:4px"><h1 class="h1 hc sp">Productos</h1>
+    <button class="btn b-ghost sm" id="selTog">${ic(sel ? 'x' : 'list')}${sel ? 'Listo' : 'Seleccionar'}</button>
+    <a href="#/producto/nuevo" class="btn b-red sm only-wide">${ic('plus')}Nuevo</a></div>
+  <div class="ptools"><label class="search">${ic('search')}<input id="pq" placeholder="Buscar por nombre, categoría…" value="${esc(pFilter.q)}"></label>
+    <label class="sortsel">${ic('filter')}<select id="psort" aria-label="Ordenar">${[['recent', 'Más recientes'], ['views', 'Más vistos'], ['price_d', 'Precio: mayor'], ['price_a', 'Precio: menor'], ['name', 'Nombre']].map(([v, l]) => `<option value="${v}" ${pFilter.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
   <div class="chips">${[['all', 'Todos'], ...STATUS].map(([k, l]) => `<button class="chip ${pFilter.st === k ? 'on' : ''}" data-st="${k}">${l}<span class="n">${counts[k] || 0}</span></button>`).join('')}</div>
-  <div class="plist" id="plist"></div>`;
+  ${pFilter.st === 'sold' && counts.sold && !sel ? `<div class="infobox sec">${ic('alert')}<span class="sp">Los vendidos se ven en la tienda con la etiqueta "Sold". Si ya no quiere que aparezcan, elimínelos.</span><button class="btn sm b-red" id="delSold">${ic('trash')}Eliminar vendidos (${counts.sold})</button></div>` : ''}
+  <div class="plist" id="plist"></div>
+  ${sel ? `<div class="selbar" id="selbar"><span id="selN" class="sp"></span><button class="btn sm b-ghost" data-bulk="all">${ic('check')}Todos</button><button class="btn sm b-navy" data-bulk="sold" disabled>${ic('check')}Vendido</button><button class="btn sm b-ghost" data-bulk="hidden" disabled>${ic('eyeoff')}Ocultar</button><button class="btn sm b-red" data-bulk="del" disabled>${ic('trash')}Eliminar</button></div>` : ''}`;
+  let shown = [];
   const draw = () => {
     const q = pFilter.q.toLowerCase();
-    const list = P.filter(p => (pFilter.st === 'all' || (p.status || 'available') === pFilter.st) && [p.title, p.description, catName(p.category), KIND[p.kind]].join(' ').toLowerCase().includes(q));
-    $('#plist').innerHTML = list.map(p => rowHTML(p)).join('') || `<div class="card empty">${ic('box')}No hay productos aquí.<br><a href="#/producto/nuevo" class="btn b-navy sm" style="margin-top:14px">${ic('plus')}Agregar producto</a></div>`;
-    bindRows();
+    shown = P.filter(p => (pFilter.st === 'all' || (p.status || 'available') === pFilter.st) && [p.title, p.description, catName(p.category), KIND[p.kind]].join(' ').toLowerCase().includes(q));
+    const pr = p => p.price == null || p.price === '' ? -1 : Number(p.price);
+    const s = pFilter.sort;
+    if (s === 'views') shown.sort((a, b) => (VW[b.id] || 0) - (VW[a.id] || 0));
+    else if (s === 'price_d') shown.sort((a, b) => pr(b) - pr(a));
+    else if (s === 'price_a') shown.sort((a, b) => (pr(a) < 0 ? 1e9 : pr(a)) - (pr(b) < 0 ? 1e9 : pr(b)));
+    else if (s === 'name') shown.sort((a, b) => String(a.title).localeCompare(String(b.title)));
+    else shown.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    $('#plist').innerHTML = shown.map(p => rowHTML(p)).join('') || `<div class="card empty">${ic('box')}No hay productos aquí.</div>`;
+    bindRows(); updSel();
   };
   $('#pq').oninput = e => { pFilter.q = e.target.value; draw(); };
+  $('#psort').onchange = e => { pFilter.sort = e.target.value; draw(); };
   $$('[data-st]').forEach(b => b.onclick = () => { pFilter.st = b.dataset.st; history.replaceState(null, '', '#/productos'); vProducts(); });
+  $('#selTog').onclick = () => { sel = sel ? null : new Set(); vProducts(); };
+  if ($('#delSold')) $('#delSold').onclick = async () => { if (await delProducts(P.filter(p => p.status === 'sold').map(p => p.id))) vProducts(); };
+  $$('#selbar [data-bulk]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.bulk;
+    if (k === 'all') { const all = shown.every(p => sel.has(p.id)); shown.forEach(p => all ? sel.delete(p.id) : sel.add(p.id)); draw(); return; }
+    const ids = [...sel]; if (!ids.length) return;
+    try {
+      if (k === 'del') { if (!await delProducts(ids)) return; }
+      else { await setStatus(ids, k); toast(k === 'sold' ? `${ids.length} marcado${ids.length > 1 ? 's' : ''} como vendido` : `${ids.length} oculto${ids.length > 1 ? 's' : ''} de la tienda`); }
+      sel = null; vProducts();
+    } catch (er) { toast(errMsg(er), true); }
+  });
   draw();
+  if (!EV) loadEvents().then(() => { VW = viewsBy(30); if (location.hash.startsWith('#/productos')) draw(); });
 }
+function leaveSel() { sel = null; }
 
-/* ---------- EDITOR ---------- */
 function blankProduct() {
   return { id: '', title: '', category: (S.categories || [])[0]?.id || '', kind: 'pallet', condition: '', price: '', price_from: false, msrp: null, units_label: '', quantity: 1, status: 'available', hot: false, featured: false, description: '', manifest: [], images: [], sort: 50 };
 }
@@ -476,6 +532,180 @@ async function resetDemo() {
 }
 
 /* ---------- login / boot ---------- */
+/* ---------- ANALÍTICA ---------- */
+let EV = null, evSample = false, aDays = 30;
+const DAY = 864e5;
+const dKey = d => { const x = new Date(d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+const SRC = { instagram: ['Instagram', 'ig'], facebook: ['Facebook', 'fb'], whatsapp: ['WhatsApp', 'wa'], tiktok: ['TikTok', 'tt'], whatnot: ['Whatnot', 'play'], google: ['Google', 'search'], direct: ['Directo / link', 'ext'], other: ['Otros sitios', 'ext'] };
+const DOW = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
+const nf = n => Number(n || 0).toLocaleString('es');
+
+// Datos de ejemplo (solo modo demo, nunca se guardan): muestran cómo se verá el panel con visitas reales.
+function sampleEvents() {
+  let a = 20261217; const rnd = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const pick = w => { let r = rnd() * w.reduce((s, x) => s + x[1], 0); for (const x of w) { r -= x[1]; if (r <= 0) return x[0]; } return w[0][0]; };
+  const prods = P.filter(p => p.status !== 'hidden').map(p => [p, (p.hot ? 3 : 1) * (p.featured ? 2 : 1) * (p.category === 'pallets' ? 1.6 : 1)]);
+  const srcW = [['instagram', 34], ['facebook', 22], ['whatsapp', 18], ['direct', 13], ['google', 8], ['tiktok', 4], ['whatnot', 1]];
+  const out = []; const now = Date.now();
+  for (let i = 179; i >= 0; i--) {
+    const day = new Date(now - i * DAY); const dw = day.getDay();
+    const n = Math.round((14 + (179 - i) * 0.16) * ([1.35, .9, .85, .95, 1, 1.2, 1.45][dw]) * (0.75 + rnd() * 0.5));
+    for (let v = 0; v < n; v++) {
+      const t = new Date(day); t.setHours(pick([[8, 1], [10, 2], [12, 3], [14, 2], [17, 3], [19, 5], [21, 4], [23, 1]]), Math.floor(rnd() * 60));
+      if (t.getTime() > now) t.setTime(now - rnd() * 36e5);
+      const ts = t.toISOString(), sid = 's' + i + '_' + v, source = pick(srcW), device = rnd() < .79 ? 'mobile' : 'desktop';
+      const base = { source, device, session_id: sid, created_at: ts, value: null, product_id: null };
+      out.push(Object.assign({}, base, { type: 'visit' }));
+      if (rnd() < .64 && prods.length) {
+        const k = 1 + Math.floor(rnd() * 3.2), seen = [];
+        for (let j = 0; j < k; j++) { const p = pick(prods); if (!seen.includes(p)) { seen.push(p); out.push(Object.assign({}, base, { type: 'view', product_id: p.id })); } }
+        if (rnd() < .13) {
+          const p = seen[0]; const val = Number(p.price) || 150;
+          out.push(Object.assign({}, base, { type: 'cart', product_id: p.id, value: val }));
+          if (rnd() < .42) out.push(Object.assign({}, base, { type: 'order', value: val }));
+        }
+      }
+      if (rnd() < .05) out.push(Object.assign({}, base, { type: 'contact' }));
+    }
+  }
+  return out;
+}
+async function loadEvents(force) {
+  if (EV && !force) return EV;
+  let real = [];
+  try { real = await D.events(180); } catch (e) { console.warn(e); }
+  evSample = D.mode === 'demo' && real.filter(e => e.type === 'visit').length < 25;
+  EV = evSample ? sampleEvents() : real;
+  return EV;
+}
+function viewsBy(days) { const since = new Date(Date.now() - days * DAY).toISOString(), m = {}; (EV || []).forEach(e => { if (e.type === 'view' && e.created_at >= since) m[e.product_id] = (m[e.product_id] || 0) + 1; }); return m; }
+
+function stats(days) {
+  const now = Date.now(), from = now - days * DAY, prevFrom = from - days * DAY;
+  const cur = [], prev = [];
+  for (const e of EV) { const t = Date.parse(e.created_at); if (t >= from) cur.push(e); else if (t >= prevFrom) prev.push(e); }
+  const sum = list => {
+    const c = { visit: 0, view: 0, cart: 0, order: 0, contact: 0, sales: 0 }, sV = new Set(), sC = new Set(), sO = new Set();
+    for (const e of list) { c[e.type]++; if (e.type === 'view') sV.add(e.session_id); if (e.type === 'cart') sC.add(e.session_id); if (e.type === 'order') { sO.add(e.session_id); c.sales += Number(e.value) || 0; } }
+    return Object.assign(c, { sView: sV.size, sCart: sC.size, sOrder: sO.size });
+  };
+  const a = sum(cur), b = sum(prev);
+  const daysArr = []; for (let i = days - 1; i >= 0; i--) daysArr.push({ k: dKey(now - i * DAY), d: new Date(now - i * DAY), v: 0, o: 0 });
+  const idx = Object.fromEntries(daysArr.map((d, i) => [d.k, i]));
+  const src = {}, dev = { mobile: 0, desktop: 0 }, dow = [0, 0, 0, 0, 0, 0, 0], hours = new Array(24).fill(0), pv = {}, pc = {};
+  for (const e of cur) {
+    if (e.type === 'visit') { const i = idx[dKey(e.created_at)]; if (i != null) daysArr[i].v++; src[e.source || 'direct'] = (src[e.source || 'direct'] || 0) + 1; dev[e.device === 'desktop' ? 'desktop' : 'mobile']++; dow[new Date(e.created_at).getDay()]++; hours[new Date(e.created_at).getHours()]++; }
+    if (e.type === 'order') { const i = idx[dKey(e.created_at)]; if (i != null) daysArr[i].o++; }
+    if (e.type === 'view') pv[e.product_id] = (pv[e.product_id] || 0) + 1;
+    if (e.type === 'cart') pc[e.product_id] = (pc[e.product_id] || 0) + 1;
+  }
+  return { a, b, daysArr, src, dev, dow, hours, pv, pc };
+}
+function delta(a, b) {
+  if (!b) return a ? `<span class="dl up">${ic('trend')}nuevo</span>` : '';
+  const d = Math.round((a - b) / b * 100);
+  return `<span class="dl ${d >= 0 ? 'up' : 'down'}">${ic(d >= 0 ? 'up' : 'down')}${Math.abs(d)}%</span>`;
+}
+function lineChart(days, W = 640) {
+  const H = W < 600 ? 200 : 240, pl = 34, pr = 10, pt = 14, pb = 26, n = days.length;
+  const max = Math.max(4, ...days.map(d => d.v)), nice = Math.ceil(max / 4) * 4;
+  const x = i => pl + (n === 1 ? 0 : i * (W - pl - pr) / (n - 1)), y = v => pt + (H - pt - pb) * (1 - v / nice);
+  const pts = days.map((d, i) => [x(i), y(d.v)]);
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+  const area = line + `L${x(n - 1)} ${y(0)}L${x(0)} ${y(0)}Z`;
+  const grid = [0, .25, .5, .75, 1].map(f => `<line x1="${pl}" x2="${W - pr}" y1="${y(nice * f)}" y2="${y(nice * f)}" class="gl"/><text x="${pl - 6}" y="${y(nice * f) + 4}" text-anchor="end" class="ax">${Math.round(nice * f)}</text>`).join('');
+  const step = Math.ceil(n / 6), fmt = d => d.toLocaleDateString('es', { day: 'numeric', month: 'short' });
+  const xl = days.map((d, i) => (i % step === 0 || i === n - 1) && !(i !== n - 1 && n - 1 - i < step / 2) ? `<text x="${x(i)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}" class="ax">${fmt(d.d)}</text>` : '').join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Visitas por día">
+    <defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16307A" stop-opacity=".22"/><stop offset="1" stop-color="#16307A" stop-opacity="0"/></linearGradient></defs>
+    ${grid}<path d="${area}" fill="url(#ga)"/><path d="${line}" fill="none" stroke="#16307A" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+    ${xl}<line class="xh" x1="0" x2="0" y1="${pt}" y2="${H - pb}"/><circle class="xd" r="4.5" cx="-20" cy="-20"/></svg>
+    <div class="tip"></div>`;
+}
+function bindLine(el, days) {
+  if (!el) return;
+  const W = Math.max(280, Math.round(el.clientWidth)); el.innerHTML = lineChart(days, W);
+  const svg = el.querySelector('svg'), tip = el.querySelector('.tip'), xh = el.querySelector('.xh'), xd = el.querySelector('.xd');
+  const H = W < 600 ? 200 : 240, pl = 34, pr = 10, pt = 14, pb = 26, n = days.length;
+  const max = Math.max(4, ...days.map(d => d.v)), nice = Math.ceil(max / 4) * 4;
+  const move = ev => {
+    const r = svg.getBoundingClientRect(), cx = ((ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left) / r.width * W;
+    const i = Math.max(0, Math.min(n - 1, Math.round((cx - pl) / ((W - pl - pr) / Math.max(1, n - 1))))); const d = days[i];
+    const px = pl + i * (W - pl - pr) / Math.max(1, n - 1), py = pt + (H - pt - pb) * (1 - d.v / nice);
+    xh.setAttribute('x1', px); xh.setAttribute('x2', px); xh.style.opacity = 1; xd.style.opacity = 1; xd.setAttribute('cx', px); xd.setAttribute('cy', py);
+    tip.innerHTML = `<small>${d.d.toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' })}</small><b>${nf(d.v)} visitas</b>${d.o ? `<span>${d.o} pedido${d.o > 1 ? 's' : ''}</span>` : ''}`;
+    tip.style.opacity = 1; const lx = px / W * r.width; tip.style.left = Math.max(60, Math.min(r.width - 60, lx)) + 'px';
+  };
+  const out = () => { tip.style.opacity = 0; xh.style.opacity = 0; xd.style.opacity = 0; };
+  svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move); svg.addEventListener('pointerleave', out);
+}
+const barList = (rows, total, opts = {}) => rows.length ? `<div class="bl">${rows.map(r => `<div class="br" ${r.title ? `title="${esc(r.title)}"` : ''}>
+  <div class="bl-l">${r.lead || ''}<span class="nm">${esc(r.label)}</span><span class="vv">${r.right != null ? r.right : nf(r.v)}</span></div>
+  <div class="bt"><i style="width:${Math.max(2, total ? r.v / total * 100 : 0)}%"></i></div></div>`).join('')}</div>` : `<div class="empty sm">${opts.empty || 'Sin datos todavía'}</div>`;
+
+async function vAnalytics() {
+  setNav('analitica'); setTitle('Analítica'); loading();
+  await loadEvents();
+  const st = stats(aDays), { a, b } = st;
+  const conv = pct(a.sOrder, a.visit), convB = pct(b.sOrder, b.visit), avg = a.order ? a.sales / a.order : 0;
+  const top = Object.entries(st.pv).sort((x, y) => y[1] - x[1]).slice(0, 8).map(([id, v]) => { const p = P.find(q => q.id === id); return p ? { p, v, c: st.pc[id] || 0 } : null; }).filter(Boolean);
+  const srcRows = Object.entries(st.src).sort((x, y) => y[1] - x[1]).map(([k, v]) => ({ label: (SRC[k] || SRC.other)[0], lead: `<span class="sic">${ic((SRC[k] || SRC.other)[1])}</span>`, v, right: pct(v, a.visit) + '%' }));
+  const dowMax = Math.max(1, ...st.dow), bestDow = st.dow.indexOf(Math.max(...st.dow));
+  const hb = [[6, 12, 'Mañana', '6 a.m. – 12 m.'], [12, 18, 'Tarde', '12 m. – 6 p.m.'], [18, 24, 'Noche', '6 p.m. – 12 a.m.'], [0, 6, 'Madrugada', '12 – 6 a.m.']].map(([f, t, l, r]) => ({ l, r, v: st.hours.slice(f, t).reduce((s, x) => s + x, 0) }));
+  const hbBest = hb.reduce((m, x) => x.v > m.v ? x : m, hb[0]);
+  const funnel = [['Visitaron la tienda', a.visit, 'store'], ['Vieron un producto', a.sView, 'eye'], ['Agregaron al carrito', a.sCart, 'cart'], ['Enviaron pedido', a.sOrder, 'wa']];
+  const mob = pct(st.dev.mobile, st.dev.mobile + st.dev.desktop);
+  view.innerHTML = `
+  <div class="row" style="margin-bottom:2px;align-items:flex-end"><div class="sp"><h1 class="h1 hc">Analítica</h1><p class="sub" style="margin-top:4px">Cómo le va a la tienda en los últimos ${aDays} días</p></div></div>
+  <div class="chips">${[[7, '7 días'], [30, '30 días'], [90, '90 días']].map(([d, l]) => `<button class="chip ${aDays === d ? 'on' : ''}" data-days="${d}">${l}</button>`).join('')}</div>
+  ${evSample ? `<div class="infobox sec">${ic('sparkle')}<span><b>Datos de ejemplo.</b> Así se va a ver cuando la tienda reciba visitas. Al publicarla, estos números se llenan solos con visitas y pedidos reales.</span></div>` : ''}
+  <div class="kpis">
+    <div class="kpi"><span class="kl">${ic('user')}Visitas</span><b>${nf(a.visit)}</b>${delta(a.visit, b.visit)}</div>
+    <div class="kpi"><span class="kl">${ic('eye')}Vistas de productos</span><b>${nf(a.view)}</b>${delta(a.view, b.view)}</div>
+    <div class="kpi"><span class="kl">${ic('wa')}Pedidos enviados</span><b>${nf(a.order)}</b>${delta(a.order, b.order)}</div>
+    <div class="kpi"><span class="kl">${ic('dollar')}Valor de pedidos</span><b>${money(Math.round(a.sales))}</b>${delta(a.sales, b.sales)}</div>
+  </div>
+  <div class="minis">
+    <div class="mini"><span>Conversión</span><b>${conv}%</b><small>de las visitas hacen pedido${convB ? ` · antes ${convB}%` : ''}</small></div>
+    <div class="mini"><span>Pedido promedio</span><b>${money(Math.round(avg))}</b><small>por pedido enviado</small></div>
+    <div class="mini"><span>Consultas por WhatsApp</span><b>${nf(a.contact)}</b><small>clics en "Ask" y contacto</small></div>
+  </div>
+  <div class="card sec chart-card"><div class="ch-h"><h3>${ic('trend')}Visitas por día</h3><span class="sub">${nf(a.visit)} en total</span></div><div class="lc"></div></div>
+  <div class="agrid">
+    <div class="card"><div class="ch-h"><h3>${ic('filter')}Del clic al pedido</h3></div>
+      <div class="fun">${funnel.map(([l, v, i], k) => `<div class="fr"><div class="fl"><span class="sic">${ic(i)}</span><span class="nm">${l}</span><b>${nf(v)}</b>${k ? `<em>${pct(v, a.visit)}%</em>` : ''}</div><div class="bt"><i style="width:${Math.max(2, pct(v, a.visit))}%"></i></div></div>`).join('')}</div>
+      <p class="hint">${a.sCart && a.sOrder < a.sCart ? `${nf(a.sCart - a.sOrder)} personas agregaron al carrito pero no enviaron el pedido.` : 'El porcentaje es sobre el total de visitas.'}</p></div>
+    <div class="card"><div class="ch-h"><h3>${ic('pin')}De dónde llegan</h3></div>${barList(srcRows, Math.max(1, ...srcRows.map(r => r.v)))}
+      <div class="devs"><div><span class="sic">${ic('phone')}</span><b>${mob}%</b> desde celular</div><div><span class="sic">${ic('grid')}</span><b>${a.visit ? Math.round((100 - mob) * 10) / 10 : 0}%</b> desde computadora</div></div></div>
+  </div>
+  <div class="card sec"><div class="ch-h"><h3>${ic('flame')}Productos más vistos</h3><a href="#/productos?sort=views" class="lnk">Ver todos ${ic('chev')}</a></div>
+    ${top.length ? `<div class="tops">${top.map((t, i) => `<a class="tp" href="#/producto/${encodeURIComponent(t.p.id)}"><span class="rk">${i + 1}</span>${thumb(t.p) ? `<img src="${thumb(t.p)}" alt="" loading="lazy">` : `<span class="noimg">${ic('image')}</span>`}<span class="tx"><b>${esc(t.p.title)}</b><small>${t.p.price == null || t.p.price === '' ? 'Preguntar' : money(t.p.price)} · ${stPillTxt(t.p.status)}</small><span class="bt"><i style="width:${t.v / top[0].v * 100}%"></i></span></span><span class="nums"><b>${nf(t.v)}</b><small>vistas</small>${t.c ? `<em>${t.c} al carrito</em>` : ''}</span></a>`).join('')}</div>` : `<div class="empty sm">Todavía nadie ha abierto un producto en este período.</div>`}</div>
+  <div class="agrid">
+    <div class="card"><div class="ch-h"><h3>${ic('cal')}Días con más visitas</h3></div>
+      <div class="dow">${[1, 2, 3, 4, 5, 6, 0].map(d => `<div class="dc ${d === bestDow && st.dow[d] ? 'best' : ''}" title="${nf(st.dow[d])} visitas"><span class="bar"><i style="height:${Math.max(3, st.dow[d] / dowMax * 100)}%"></i></span><small>${DOW[d]}</small></div>`).join('')}</div>
+      <p class="hint">${st.dow[bestDow] ? `El <b>${['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][bestDow]}</b> es el día con más movimiento: buen día para subir lo nuevo.` : 'Sin visitas todavía.'}</p></div>
+    <div class="card"><div class="ch-h"><h3>${ic('clock')}Horas con más visitas</h3></div>${barList(hb.map(h => ({ label: h.l + ' · ' + h.r, v: h.v, right: pct(h.v, a.visit) + '%' })), Math.max(1, ...hb.map(h => h.v)))}
+      <p class="hint">${hbBest.v ? `La mayoría entra en la <b>${hbBest.l.toLowerCase()}</b> (hora de su visitante).` : ''}</p></div>
+  </div>
+  <div class="card sec inv"><div class="ch-h"><h3>${ic('box')}Inventario</h3><a href="#/productos" class="lnk">Productos ${ic('chev')}</a></div>
+    <div class="minis invg">${invMinis()}</div></div>`;
+  $$('[data-days]').forEach(b => b.onclick = () => { aDays = +b.dataset.days; vAnalytics(); });
+  bindLine($('.lc'), st.daysArr);
+  window.onresize = () => { clearTimeout(window._lcT); window._lcT = setTimeout(() => { if (location.hash.startsWith('#/analitica')) bindLine($('.lc'), st.daysArr); }, 150); };
+}
+const stPillTxt = s => ST[s] || 'Disponible';
+function invMinis() {
+  const av = P.filter(p => (p.status || 'available') === 'available'), sold = P.filter(p => p.status === 'sold');
+  const val = av.reduce((s, p) => s + (Number(p.price) || 0) * (typeof p.quantity === 'number' ? Math.max(p.quantity, 0) : 1), 0);
+  const ages = av.map(p => p.created_at ? (Date.now() - Date.parse(p.created_at)) / DAY : null).filter(x => x != null && isFinite(x));
+  const old = ages.length ? Math.round(ages.reduce((s, x) => s + x, 0) / ages.length) : null;
+  return `<div class="mini"><span>Disponibles</span><b>${av.length}</b><small>productos en la tienda</small></div>
+    <div class="mini"><span>Valor disponible</span><b>${money(Math.round(val))}</b><small>a precio de venta</small></div>
+    <div class="mini"><span>Vendidos</span><b>${sold.length}</b><small>marcados como vendidos</small></div>
+    ${old != null ? `<div class="mini"><span>Tiempo en tienda</span><b>${old} d</b><small>promedio de lo disponible</small></div>` : ''}`;
+}
+
 async function boot() {
   $('#modeBadge').textContent = D.mode === 'demo' ? 'Demo' : 'En vivo'; $('#modeBadge').classList.toggle('live', D.mode === 'live');
   let user = null;
@@ -483,7 +713,8 @@ async function boot() {
   if (!user) {
     $('#app').classList.add('hidden'); $('#loginView').classList.remove('hidden');
     const demo = D.mode === 'demo';
-    $('#demoNote').classList.toggle('hidden', !demo); $('#demoBtn').classList.toggle('hidden', !demo);
+    $('#demoNote').classList.toggle('hidden', !demo); $('#demoBtn').classList.add('hidden');
+    if (demo) { $('#lgEmail').value = 'legraliquidationnj@gmail.com'; $('#lgPass').value = 'legra2026'; }
     $('#loginForm').onsubmit = async e => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const b = $('#loginBtn'); b.disabled = true; $('#loginErr').classList.add('hidden');
       try { await D.signIn(f.email, f.password); boot(); }

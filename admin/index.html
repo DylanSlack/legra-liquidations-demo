@@ -19,9 +19,9 @@
     <img class="lg" src="../assets/brand/logo.jpg" alt="Legra Liquidations">
     <h1 class="hc">Panel de la tienda</h1>
     <p class="sub">Administra productos, pedidos y la información de tu tienda.</p>
-    <div class="demo-note hidden" id="demoNote"><svg class="i"><use href="#i-alert"/></svg><span><b>Modo demo.</b> Puedes entrar con cualquier correo y clave. Los cambios se guardan solo en este navegador hasta conectar la base de datos.</span></div>
-    <div class="fld"><label>Correo</label><input class="in" type="email" name="email" autocomplete="username" required></div>
-    <div class="fld"><label>Contraseña</label><input class="in" type="password" name="password" autocomplete="current-password" required></div>
+    <div class="demo-note hidden" id="demoNote"><svg class="i"><use href="#i-alert"/></svg><span><b>Acceso abierto.</b> Mientras probamos el panel puede entrar con los datos que ya están puestos, solo toque "Entrar".</span></div>
+    <div class="fld"><label>Correo</label><input class="in" type="email" name="email" autocomplete="username" required id="lgEmail"></div>
+    <div class="fld"><label>Contraseña</label><input class="in" type="password" name="password" autocomplete="current-password" required id="lgPass"></div>
     <p class="sub hidden" id="loginErr" style="color:var(--red);margin:0 0 12px;text-align:left"></p>
     <button class="btn b-navy block" id="loginBtn"><svg class="i"><use href="#i-lock"/></svg>Entrar</button>
     <button type="button" class="btn b-gold block hidden" id="demoBtn" style="margin-top:10px">Entrar a la demo</button>
@@ -39,6 +39,7 @@
   </header>
   <nav class="side" id="side">
     <a href="#/inicio" data-r="inicio"><svg class="i"><use href="#i-home"/></svg>Inicio</a>
+    <a href="#/analitica" data-r="analitica"><svg class="i"><use href="#i-trend"/></svg>Analítica</a>
     <a href="#/productos" data-r="productos"><svg class="i"><use href="#i-box"/></svg>Productos</a>
     <a href="#/pedidos" data-r="pedidos"><svg class="i"><use href="#i-receipt"/></svg>Pedidos</a>
     <a href="#/ajustes" data-r="ajustes"><svg class="i"><use href="#i-gear"/></svg>Ajustes</a>
@@ -48,7 +49,7 @@
   <nav class="bnav" id="bnav">
     <a href="#/inicio" data-r="inicio"><svg class="i"><use href="#i-home"/></svg>Inicio</a>
     <a href="#/productos" data-r="productos"><svg class="i"><use href="#i-box"/></svg>Productos</a>
-    <a href="#/producto/nuevo" class="fab" aria-label="Nuevo producto"><svg class="i"><use href="#i-plus"/></svg></a>
+    <a href="#/analitica" data-r="analitica"><svg class="i"><use href="#i-trend"/></svg>Analítica</a>
     <a href="#/pedidos" data-r="pedidos"><svg class="i"><use href="#i-receipt"/></svg>Pedidos<span class="nbadge hidden" id="ordBadge"></span></a>
     <a href="#/ajustes" data-r="ajustes"><svg class="i"><use href="#i-gear"/></svg>Ajustes</a>
   </nav>

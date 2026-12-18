@@ -30,6 +30,7 @@ const waNum = () => String(S.whatsapp || '').replace(/\D/g, '');
 function wa(text) {
   const n = waNum();
   if (!n) { toast('Contact info coming soon'); return false; }
+  if (!/I'd like to order/.test(text)) D.track('contact');
   window.open(`https://wa.me/${n}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   return true;
 }
@@ -214,7 +215,7 @@ function add(id, btn, q = 1) {
   const p = byId(id); if (!p || isSold(p) || isHeld(p) || p.price == null) return;
   const it = cart.find(c => c.id === id); const have = it ? it.q : 0;
   if (have + q > maxQ(p)) { toast('Only ' + maxQ(p) + ' available'); return; }
-  it ? it.q += q : cart.push({ id, q }); saveCart(); drawCart(); bump();
+  it ? it.q += q : cart.push({ id, q }); D.track('cart', { product_id: id, value: (p.price || 0) * q }); saveCart(); drawCart(); bump();
   if (btn && btn.classList) { const h = btn.innerHTML; btn.classList.add('done'); btn.innerHTML = ic('check') + 'Added'; setTimeout(() => { btn.classList.remove('done'); btn.innerHTML = h; }, 1300); }
   toast('Added to cart');
 }
@@ -264,6 +265,7 @@ async function sendOrder() {
   const total = subtotal();
   const msg = [`Hi ${S.store_name || 'Legra Liquidations'}! I'd like to order:`, ...items.map(i => `• ${i.qty} × ${i.title} — ${fmt(i.price * i.qty)}`), `Total: ${fmt(total)}`, `${fulfil === 'pickup' ? 'Local pickup' : 'Delivery to ZIP ' + (fd.zip || '')}`, `Name: ${fd.name}`, `Phone: ${fd.phone}`, fd.note ? `Note: ${fd.note}` : '', 'Please send me the payment details.'].filter(Boolean).join('\n');
   const btn = $('#coSend'); btn.disabled = true;
+  D.track('order', { value: total });
   try { await D.createOrder({ customer_name: fd.name, phone: fd.phone, fulfillment: fulfil, zip: fd.zip || null, note: fd.note || null, items, subtotal: total }); } catch (e) { console.warn('Order not saved', e); }
   const ok = wa(msg); btn.disabled = false; if (!ok) return;
   cart = []; saveCart(); drawerView = 'done';
@@ -305,7 +307,7 @@ function manifestHTML(p) {
 
 /* ---------- product sheet ---------- */
 function openP(id) {
-  const p = byId(id); if (!p) return;
+  const p = byId(id); if (!p) return; D.track('view', { product_id: id });
   const ims = (p.images && p.images.length ? p.images : ['assets/brand/logo.jpg']).map(D.img);
     $('#mbox').innerHTML = `<button class="x m-close" aria-label="Close">${ic('x')}</button>
   <div class="m-img"><span class="m-grab m-only" style="display:block"></span>
@@ -386,6 +388,7 @@ $$('.reveal').forEach(el => io.observe(el));
     console.error(e); $('#grid').innerHTML = `<div class="empty">${ic('alert')}We couldn't load the products. Please refresh the page.</div>`; return;
   }
   CATS = S.categories || [];
+  D.track('visit');
   cleanCart(); renderChrome(); renderDeals(); renderChips(); render(); updSaved(); drawCart(); setupCalc();
   const m = location.hash.match(/^#p=(.+)$/); if (m) openP(decodeURIComponent(m[1]));
 })();
