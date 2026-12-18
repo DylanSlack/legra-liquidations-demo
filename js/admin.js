@@ -14,7 +14,7 @@ const CONDS = ['', 'New', 'Like New', 'Overstock', 'Open Box', 'Shelf Pulls', 'C
 const COND_ES = { '': 'Sin especificar', 'New': 'Nuevo (New)', 'Like New': 'Como nuevo (Like New)', 'Overstock': 'Sobrestock (Overstock)', 'Open Box': 'Caja abierta (Open Box)', 'Shelf Pulls': 'Retirado de tienda (Shelf Pulls)', 'Customer Returns': 'Devoluciones (Customer Returns)', 'Mixed': 'Mixto (Mixed)', 'As Is': 'Tal cual (As Is)' };
 const STATUS = [['available', 'Disponible'], ['reserved', 'Apartado'], ['sold', 'Vendido'], ['hidden', 'Oculto']];
 const ST = Object.fromEntries(STATUS);
-const OSTATUS = [['new', 'Nuevo'], ['confirmed', 'Confirmado'], ['paid', 'Pagado'], ['done', 'Entregado'], ['cancelled', 'Cancelado']];
+const OSTATUS = [['new', 'Nuevo'], ['awaiting', 'Esperando pago'], ['paid', 'Pagado'], ['done', 'Entregado'], ['cancelled', 'Cancelado']];
 const OST = Object.fromEntries(OSTATUS);
 const ICONS = ['layers', 'shoe', 'scooter', 'gift', 'sofa', 'kitchen', 'box', 'truck', 'tag', 'star'];
 
@@ -152,6 +152,28 @@ function vProducts() {
 function blankProduct() {
   return { id: '', title: '', category: (S.categories || [])[0]?.id || '', kind: 'pallet', condition: '', price: '', price_from: false, msrp: null, units_label: '', quantity: 1, status: 'available', hot: false, featured: false, description: '', manifest: [], images: [], sort: 50 };
 }
+let xlsxReady = null;
+function loadXLSX() { return xlsxReady || (xlsxReady = new Promise((res, rej) => { if (window.XLSX) return res(); const s = document.createElement('script'); s.src = D.BASE + 'js/vendor/xlsx.full.min.js'; s.onload = res; s.onerror = () => rej(new Error('No se pudo cargar el lector de Excel')); document.head.appendChild(s); })); }
+async function parseSheet(file) {
+  await loadXLSX();
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+  const grid = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: true });
+  const norm = v => String(v).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').trim();
+  const find = (row, keys) => row.findIndex(c => keys.some(k => norm(c).includes(k)));
+  let h = -1, ci = -1, cq = -1, cp = -1, ct = -1;
+  for (let r = 0; r < Math.min(grid.length, 15); r++) {
+    const row = grid[r]; ci = find(row, ['description', 'item', 'product', 'title', 'name', 'producto']);
+    if (ci >= 0) { h = r; cq = find(row, ['qty', 'quantity', 'units', 'cant', 'count']); cp = find(row, ['unit retail', 'retail', 'msrp', 'unit price', 'price', 'precio']); ct = find(row, ['ext', 'total']); if (ct === cp) ct = -1; break; }
+  }
+  const n = v => { const x = Number(String(v).replace(/[^\d.\-]/g, '')); return isFinite(x) && String(v).trim() !== '' ? x : null; };
+  if (h < 0) { ci = 0; cq = 1; cp = 2; }
+  return grid.slice(h + 1).map(r => {
+    const item = String(r[ci] ?? '').trim(); if (!item) return null;
+    const qty = cq >= 0 ? n(r[cq]) : null; let msrp = cp >= 0 ? n(r[cp]) : null;
+    if (msrp == null && ct >= 0 && n(r[ct]) != null) msrp = qty ? Math.round(n(r[ct]) / qty * 100) / 100 : n(r[ct]);
+    return { item, qty, msrp };
+  }).filter(Boolean).filter(m => !/^(total|subtotal|grand total)/i.test(m.item));
+}
 function vEdit(id) {
   const isNew = !id || id === 'nuevo';
   const src = isNew ? blankProduct() : P.find(p => p.id === decodeURIComponent(id));
@@ -173,7 +195,8 @@ function vEdit(id) {
       <div class="fld"><label>Tipo</label><div class="seg" id="fKind">${KINDS.map(([k, l]) => `<button type="button" data-v="${k}" class="${p.kind === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     </div>
     <div class="fgrp"><h3>${ic('list')}Contenido del lote <span class="sub" style="font-family:Barlow;font-style:normal;text-transform:none;font-size:13px;font-weight:600">(opcional)</span></h3>
-      <p class="help">Lista de lo que trae el pallet o tote. Puedes pegar filas copiadas de Excel (producto, cantidad, precio retail).</p>
+      <p class="help">Sube el manifiesto (Excel, CSV o PDF). Si es Excel o CSV se lee solo y aparece como tabla en la tienda; si es PDF, el cliente lo puede ver o descargar. También puedes escribir o pegar filas.</p>
+      <div class="mfile" id="mfile"></div>
       <div class="rep-head"><span>Producto</span><span>Cant.</span><span>Retail $</span><span></span></div>
       <div class="rep" id="man"></div>
       <div class="row add-row"><button type="button" class="btn b-ghost sm" id="manAdd">${ic('plus')}Agregar fila</button><button type="button" class="btn b-ghost sm" id="manPaste">${ic('copy')}Pegar de Excel</button></div>
@@ -185,6 +208,7 @@ function vEdit(id) {
       <label class="tg"><span class="tx"><b>Preguntar precio</b><small>No muestra precio; el cliente pregunta por WhatsApp.</small></span><input type="checkbox" id="fAsk" ${ask ? 'checked' : ''}><i></i></label>
       <label class="tg"><span class="tx"><b>Mostrar "Starting at"</b><small>Para precios que empiezan desde (ej. totes).</small></span><input type="checkbox" id="fFrom" ${p.price_from ? 'checked' : ''}><i></i></label>
       <div class="fld" style="margin-top:12px"><label>Valor retail / MSRP <i>(opcional — muestra el % de descuento)</i></label><div class="money"><input class="in" id="fMsrp" type="number" inputmode="decimal" min="0" step="1" value="${p.msrp ?? ''}"></div></div>
+      <div class="fld" style="margin-top:12px"><label>Link de pago en línea <i>(opcional — Stripe Payment Link)</i></label><input class="in" id="fPay" type="url" value="${esc(p.pay_link || '')}" placeholder="https://buy.stripe.com/..."></div>
     </div>
     <div class="fgrp"><h3>${ic('box')}Inventario</h3>
       <div class="fld"><label>Estado</label><div class="seg status" id="fStatus">${STATUS.map(([k, l]) => `<button type="button" data-v="${k}" class="${(p.status || 'available') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
@@ -245,6 +269,31 @@ function vEdit(id) {
     mark(); drawMan(); toast(rows.length + ' filas agregadas');
   };
 
+  /* manifest file (Excel / CSV / PDF) */
+  const drawMFile = (busy) => {
+    const f = p.manifest_file;
+    $('#mfile').innerHTML = busy ? `<div class="mf-row"><div class="spin" style="width:22px;height:22px;border-width:3px;margin:0"></div><span class="sp">Leyendo archivo…</span></div>`
+      : f ? `<div class="mf-row"><span class="mf-ic">${ic('list')}</span><span class="sp"><b>${esc(p.manifest_file_name || 'Manifiesto')}</b><small>${p.manifest.length ? p.manifest.length + ' filas en la tabla' : 'Se muestra como archivo para ver o descargar'}</small></span><button type="button" class="qbtn" id="mfDel" aria-label="Quitar archivo" style="color:var(--red)">${ic('trash')}</button></div>`
+      : `<label class="addph mf-add">${ic('upload')}Subir manifiesto (Excel, CSV o PDF)<input type="file" id="mfIn" accept=".csv,.xlsx,.xls,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label>`;
+    if ($('#mfDel')) $('#mfDel').onclick = async () => { const keep = p.manifest.length && await dialog({ title: 'Quitar archivo', text: '¿Quieres borrar también las filas de la tabla?', ok: 'Borrar filas también', cancel: 'Solo el archivo' }); p.manifest_file = null; p.manifest_file_name = null; if (keep) p.manifest = []; mark(); drawMFile(); drawMan(); };
+    if ($('#mfIn')) $('#mfIn').onchange = async e => {
+      const file = e.target.files[0]; if (!file) return;
+      if (!p.id) p.id = D.uid($('#fTitle').value || 'producto');
+      drawMFile(true);
+      try {
+        if (/\.(csv|xlsx|xls)$/i.test(file.name)) {
+          const rows = await parseSheet(file);
+          if (!rows.length) throw new Error('No encontré filas con productos en el archivo');
+          if (p.manifest.length && !await dialog({ title: 'Reemplazar tabla', text: `El archivo trae ${rows.length} filas. ¿Reemplazo las filas actuales?`, ok: 'Reemplazar', cancel: 'Agregar al final' })) p.manifest.push(...rows); else p.manifest = rows;
+          toast(rows.length + ' filas leídas del manifiesto');
+        }
+        p.manifest_file = await D.uploadFile(file, p.id); p.manifest_file_name = file.name; mark();
+      } catch (er) { toast(errMsg(er), true); }
+      drawMFile(); drawMan();
+    };
+  };
+  drawMFile();
+
   /* save */
   $('#saveBtn').onclick = async () => {
     const title = $('#fTitle').value.trim();
@@ -258,7 +307,7 @@ function vEdit(id) {
       price: ask ? null : Number(price), price_from: $('#fFrom').checked, msrp: $('#fMsrp').value === '' ? null : Number($('#fMsrp').value),
       units_label: $('#fUnits').value.trim(), quantity: $('#fQty').value === '' ? null : Math.max(0, parseInt($('#fQty').value, 10)),
       hot: $('#fHot').checked, featured: $('#fFeat').checked, sort: $('#fSort').value === '' ? 50 : Number($('#fSort').value),
-      manifest: p.manifest.filter(m => m.item && m.item.trim())
+      manifest: p.manifest.filter(m => m.item && String(m.item).trim()), pay_link: $('#fPay').value.trim() || null
     });
     if (p.quantity === 0 && p.status === 'available') p.status = 'sold';
     const btn = $('#saveBtn'); btn.disabled = true; btn.innerHTML = ic('refresh') + 'Guardando…';
@@ -354,6 +403,9 @@ function vSettings() {
     ${f('address', 'Dirección de la bodega', 'Calle, ciudad, NJ')}
     ${f('hours', 'Horario', 'Mon–Sat 10am–6pm')}
     ${f('pickup_note', 'Nota de recogida', 'Pickup by appointment')}</div>
+  <div class="fgrp"><h3>${ic('card')}Formas de pago</h3><p class="help">Se muestran en el carrito. Los datos bancarios NO se publican: se mandan por privado.</p>
+    <div class="fld"><label>Formas de pago aceptadas <i>(una por línea)</i></label><textarea class="in" id="payM" style="min-height:110px">${esc((s.payment_methods || []).join('\n'))}</textarea></div>
+    <div class="fld"><label>Nota para el cliente</label><input class="in" id="payN" value="${esc(s.payment_note || '')}"></div></div>
   <div class="fgrp"><h3>${ic('play')}Redes y Whatnot</h3>
     ${f('whatnot_url', 'Link de Whatnot', 'https://www.whatnot.com/user/…', 'url')}
     ${f('instagram_url', 'Instagram', 'https://instagram.com/…', 'url')}
@@ -371,7 +423,7 @@ function vSettings() {
   <div class="savebar"><button class="btn b-navy" id="saveSet">${ic('check')}Guardar ajustes</button></div>`;
   const mark = () => dirty = true;
   $$('[data-s]').forEach(el => el.oninput = () => { s[el.dataset.s] = el.value.trim(); mark(); });
-  $('#ann').oninput = mark; $('#prev').onchange = mark;
+  $('#ann').oninput = mark; $('#payM').oninput = mark; $('#payN').oninput = mark; $('#prev').onchange = mark;
 
   const drawShows = () => {
     $('#shows').innerHTML = s.shows.map((x, i) => `<div class="blk"><button type="button" class="qbtn del" data-shd="${i}" style="color:var(--red)">${ic('trash')}</button>
@@ -405,6 +457,7 @@ function vSettings() {
     s.whatsapp = String(s.whatsapp || '').replace(/\D/g, '');
     s.shows = s.shows.filter(x => x.title && x.date);
     s.faq = s.faq.filter(q => q[0] && q[1]);
+    s.payment_methods = $('#payM').value.split('\n').map(x => x.trim()).filter(Boolean); s.payment_note = $('#payN').value.trim();
     const btn = $('#saveSet'); btn.disabled = true;
     try { await D.saveSettings(s); S = s; dirty = false; toast('Ajustes guardados'); vSettings(); } catch (er) { toast(errMsg(er), true); btn.disabled = false; }
   };

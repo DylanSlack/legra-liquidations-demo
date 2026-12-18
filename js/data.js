@@ -137,6 +137,20 @@
       return canvas.toDataURL('image/jpeg', 0.72);
     },
 
+    async uploadFile(file, productId = 'misc') {
+      await init();
+      const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (LIVE) {
+        const bucket = cfg.fileBucket || 'manifests';
+        const path = `${productId}/${Date.now()}.${ext}`;
+        const { error } = await sb.storage.from(bucket).upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+        if (error) throw error;
+        return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+      }
+      if (file.size > 2.5 * 1024 * 1024) throw new Error('En modo demo el archivo debe pesar menos de 2.5 MB');
+      return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+    },
+
     async createOrder(o) {
       await init();
       const order = Object.assign({ status: 'new', created_at: new Date().toISOString() }, o);

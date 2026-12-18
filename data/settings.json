@@ -1,7 +1,7 @@
 {
   "store_name": "Legra Liquidations",
   "preview_banner": false,
-  "whatsapp": "19084130234",
+  "whatsapp": "19087740180",
   "phone": "(908) 774-0180",
   "email": "legraliquidationnj@gmail.com",
   "address": "1940 E Linden Ave, Linden, NJ 07036",
@@ -88,5 +88,13 @@
       "What condition are the items in?",
       "Condition is noted on each listing when we know it. Message us with any questions before you buy."
     ]
-  ]
+  ],
+  "payment_methods": [
+    "Bank transfer (wire)",
+    "Zelle",
+    "Venmo",
+    "Cash"
+  ],
+  "payment_note": "We'll send you the payment details privately after you place your order.",
+  "online_payments": false
 }

@@ -12,5 +12,6 @@
 window.LEGRA_CONFIG = {
   supabaseUrl: "",
   supabaseAnonKey: "",
-  imageBucket: "product-images"
+  imageBucket: "product-images",
+  fileBucket: "manifests"
 };

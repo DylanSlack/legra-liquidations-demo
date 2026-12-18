@@ -108,6 +108,19 @@ function renderShows() {
   $$('#shows .remind').forEach(b => b.onclick = () => { const s = list[+b.dataset.i]; const on = b.classList.toggle('on'); b.innerHTML = ic(on ? 'check' : 'bell') + `<span class="lbl">${on ? 'Reminded' : 'Remind me'}</span>`; if (on) { const ok = wa(`Hi! Please remind me about your Whatnot show "${s.title}".`); if (!ok) b.classList.remove('on'); } });
 }
 
+/* ---------- discounted items ---------- */
+function renderDeals() {
+  const sec = $('#deals'); if (!sec) return;
+  const list = P.filter(p => p.category === 'discount' && !isSold(p)).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+  sec.hidden = !list.length; if (!list.length) return;
+  $('#dealsCount').textContent = list.length + ' item' + (list.length > 1 ? 's' : '');
+  $('#dealsGrid').innerHTML = list.slice(0, 24).map(p => `<article class="deal" data-open="${esc(p.id)}">
+    <div class="deal-img"><img src="${img(p)}" alt="${esc(p.title)}" loading="lazy">${isHeld(p) ? '<span class="deal-hold">On hold</span>' : ''}</div>
+    <div class="deal-b"><h4>${esc(p.title)}</h4><div class="deal-row"><b>${p.price == null ? 'Ask' : fmt(p.price)}</b>${p.price != null && !isHeld(p) ? `<button class="deal-add" data-add="${esc(p.id)}" aria-label="Add to cart">${ic('plus')}</button>` : ''}</div></div></article>`).join('');
+  bindCards($('#dealsGrid'));
+  $('#dealsAll').onclick = () => pickCat('discount');
+}
+
 /* ---------- filters + grid ---------- */
 function renderChips() {
   const used = CATS.filter(c => P.some(p => p.category === c.id));
@@ -173,9 +186,9 @@ function render() {
   bindCards($('#grid'));
 }
 function bindCards(root) {
-  root.querySelectorAll('[data-open]').forEach(el => el.onclick = e => { if (e.target.closest('[data-save]')) return; openP(el.dataset.open); });
+  root.querySelectorAll('[data-open]').forEach(el => el.onclick = e => { if (e.target.closest('[data-save],[data-add]')) return; openP(el.dataset.open); });
   root.querySelectorAll('[data-save]').forEach(el => el.onclick = e => { e.stopPropagation(); toggleSave(el.dataset.save, el); });
-  root.querySelectorAll('[data-add]').forEach(el => el.onclick = () => add(el.dataset.add, el));
+  root.querySelectorAll('[data-add]').forEach(el => el.onclick = e => { e.stopPropagation(); add(el.dataset.add, el.classList.contains('deal-add') ? null : el); });
   root.querySelectorAll('[data-ask]').forEach(el => el.onclick = () => askPrice(el.dataset.ask));
 }
 function askPrice(id) { const p = byId(id); wa(`Hi! I'm interested in "${p.title}". What's the price? ${shopUrl(id)}`); }
@@ -236,21 +249,25 @@ function drawCheckout() {
     <div><label>Notes (optional)</label><textarea name="note" placeholder="${fulfil === 'pickup' ? 'Best day/time to pick up…' : 'Address details, questions…'}"></textarea></div>
     <div class="co-sum">${cart.map(c => { const p = byId(c.id); return `<div><span>${c.q} × ${esc(p.title)}</span><b>${fmt(p.price * c.q)}</b></div>`; }).join('')}<div style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>${fulfil === 'pickup' ? 'Local pickup' : 'Delivery (quoted)'}</span><b>${fmt(subtotal())}</b></div></div>
   </form>`;
-  $('#dfoot').innerHTML = `<button class="btn btn-wa" style="width:100%" id="coSend">${ic('wa')}Send order on WhatsApp</button><p style="font-size:12px;color:var(--muted);text-align:center;margin-top:10px">We'll confirm availability, payment and pickup with you.</p>`;
+  $('#dfoot').innerHTML = `${payHTML()}<button class="btn btn-wa" style="width:100%" id="coSend">${ic('wa')}Place order on WhatsApp</button><p style="font-size:12px;color:var(--muted);text-align:center;margin-top:10px">No payment is taken on this site. ${esc(S.payment_note || '')}</p>`;
   $('#coBack').onclick = () => { drawerView = 'cart'; drawCart(); };
   $('#coSend').onclick = sendOrder;
+}
+function payHTML() {
+  const m = S.payment_methods || []; if (!m.length) return '';
+  return `<div class="pay-box"><b>${ic('card')}Accepted payments</b><div class="pay-tags">${m.map(x => `<span>${esc(x)}</span>`).join('')}</div></div>`;
 }
 async function sendOrder() {
   const form = $('#coForm'); if (!form.reportValidity()) return;
   const fd = Object.fromEntries(new FormData(form)); LS.set('legra_buyer', { name: fd.name, phone: fd.phone, zip: fd.zip });
   const items = cart.map(c => { const p = byId(c.id); return { id: p.id, title: p.title, qty: c.q, price: p.price }; });
   const total = subtotal();
-  const msg = [`Hi ${S.store_name || 'Legra Liquidations'}! I'd like to order:`, ...items.map(i => `• ${i.qty} × ${i.title} — ${fmt(i.price * i.qty)}`), `Total: ${fmt(total)}`, `${fulfil === 'pickup' ? 'Local pickup' : 'Delivery to ZIP ' + (fd.zip || '')}`, `Name: ${fd.name}`, `Phone: ${fd.phone}`, fd.note ? `Note: ${fd.note}` : ''].filter(Boolean).join('\n');
+  const msg = [`Hi ${S.store_name || 'Legra Liquidations'}! I'd like to order:`, ...items.map(i => `• ${i.qty} × ${i.title} — ${fmt(i.price * i.qty)}`), `Total: ${fmt(total)}`, `${fulfil === 'pickup' ? 'Local pickup' : 'Delivery to ZIP ' + (fd.zip || '')}`, `Name: ${fd.name}`, `Phone: ${fd.phone}`, fd.note ? `Note: ${fd.note}` : '', 'Please send me the payment details.'].filter(Boolean).join('\n');
   const btn = $('#coSend'); btn.disabled = true;
   try { await D.createOrder({ customer_name: fd.name, phone: fd.phone, fulfillment: fulfil, zip: fd.zip || null, note: fd.note || null, items, subtotal: total }); } catch (e) { console.warn('Order not saved', e); }
   const ok = wa(msg); btn.disabled = false; if (!ok) return;
   cart = []; saveCart(); drawerView = 'done';
-  $('#items').innerHTML = `<div class="co-done"><div class="big">${ic('check')}</div><h4>Order sent!</h4><p>Finish sending the message in WhatsApp. We'll confirm availability, payment and your pickup time.</p><button class="btn btn-navy" data-close>Keep shopping</button></div>`;
+  $('#items').innerHTML = `<div class="co-done"><div class="big">${ic('check')}</div><h4>Order sent!</h4><p>Finish sending the message in WhatsApp. We'll confirm availability and send you the payment details privately, then schedule your pickup or delivery.</p><button class="btn btn-navy" data-close>Keep shopping</button></div>`;
   $('#dfoot').innerHTML = ''; bindClose(); drawCart();
 }
 function bindClose() { $$('#items [data-close]').forEach(b => b.onclick = () => closeAll()); }
@@ -269,12 +286,28 @@ function swipeClose(el) {
 }
 swipeClose($('#drawer')); swipeClose($('#mbox'));
 
+/* ---------- manifest ---------- */
+const num = v => { const n = Number(String(v ?? '').replace(/[^\d.\-]/g, '')); return isFinite(n) ? n : 0; };
+function manifestHTML(p) {
+  const rows = (p.manifest || []).map(m => Array.isArray(m) ? { item: m[0], qty: m[1], msrp: m[2] } : m).filter(m => m && m.item);
+  const file = p.manifest_file;
+  if (!rows.length && !file) return '';
+  const hasRetail = rows.some(m => m.msrp), units = rows.reduce((a, m) => a + (num(m.qty) || 0), 0);
+  const total = rows.reduce((a, m) => a + num(m.msrp) * (num(m.qty) || 1), 0);
+  const dl = file ? `<a href="${D.img(file)}" target="_blank" rel="noopener" download>${ic('download')}${/\.pdf($|\?)/i.test(p.manifest_file_name || file) ? 'View PDF' : 'Download'}</a>` : '';
+  if (!rows.length) return `<div class="man-file"><span class="ic">${ic('list')}</span><div><b>Full manifest available</b><small>${esc(p.manifest_file_name || 'Manifest file')}</small></div>${dl}</div>`;
+  const show = rows.slice(0, 60);
+  return `<div class="man-t">What's inside ${dl}</div>
+  <div class="man-sum"><div><b>${rows.length}</b><span>Products</span></div><div><b>${units || '—'}</b><span>Units</span></div>${hasRetail ? `<div><b>${fmt(total)}</b><span>Retail value</span></div>` : ''}</div>
+  <div class="man-wrap"><table class="man"><tr><th>Item</th><th>Qty</th>${hasRetail ? '<th>Retail</th><th>Total</th>' : ''}</tr>${show.map(m => `<tr><td>${esc(m.item)}</td><td>${esc(m.qty ?? '')}</td>${hasRetail ? `<td>${m.msrp ? fmt(num(m.msrp)) : ''}</td><td>${m.msrp ? fmt(num(m.msrp) * (num(m.qty) || 1)) : ''}</td>` : ''}</tr>`).join('')}</table></div>
+  ${rows.length > show.length ? `<p class="man-more">+ ${rows.length - show.length} more items in the full manifest</p>` : ''}`;
+}
+
 /* ---------- product sheet ---------- */
 function openP(id) {
   const p = byId(id); if (!p) return;
   const ims = (p.images && p.images.length ? p.images : ['assets/brand/logo.jpg']).map(D.img);
-  const man = (p.manifest || []).filter(m => m && (m.item || m[0]));
-  $('#mbox').innerHTML = `<button class="x m-close" aria-label="Close">${ic('x')}</button>
+    $('#mbox').innerHTML = `<button class="x m-close" aria-label="Close">${ic('x')}</button>
   <div class="m-img"><span class="m-grab m-only" style="display:block"></span>
     <div class="gal" id="gal">${ims.map(u => `<img src="${u}" alt="${esc(p.title)}">`).join('')}</div>
     ${ims.length > 1 ? `<button class="gal-nav l d-only" data-g="-1" aria-label="Previous">${ic('chevl')}</button><button class="gal-nav r d-only" data-g="1" aria-label="Next">${ic('chev')}</button><div class="gal-dots">${ims.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
@@ -283,9 +316,10 @@ function openP(id) {
   <h2>${esc(p.title)}</h2><p class="desc">${esc(p.description || '')}</p>
   <div class="kv"><div>${ic('box')}<span>Contents<b>${esc(uLabel(p))}</b></span></div><div>${ic('dollar')}<span>Price<b>${p.price == null ? 'Ask us' : (p.price_from ? 'From ' : '') + fmt(p.price)}</b></span></div>
   ${p.msrp ? `<div>${ic('tag')}<span>Retail value<b>${fmt(p.msrp)}</b></span></div><div>${ic('trend')}<span>You save<b style="color:var(--green)">${pct(p)}%</b></span></div>` : `<div>${ic('layers')}<span>Category<b>${esc(catName(p.category))}</b></span></div><div>${ic('pin')}<span>Pickup<b>${esc(S.pickup_note || 'By appointment')}</b></span></div>`}</div>
-  ${man.length ? `<div class="man-t">What's inside</div><table class="man"><tr><th>Item</th><th>Qty</th>${man.some(m => m.msrp) ? '<th>MSRP</th>' : ''}</tr>${man.map(m => `<tr><td>${esc(m.item)}</td><td>${esc(m.qty ?? '')}</td>${man.some(x => x.msrp) ? `<td>${m.msrp ? '$' + esc(m.msrp) : ''}</td>` : ''}</tr>`).join('')}</table>` : ''}
+  ${manifestHTML(p)}
   <div class="m-cta"><button class="heart ${saved.has(p.id) ? 'on' : ''}" data-save="${esc(p.id)}" aria-label="Save">${ic('heart')}</button><button class="heart" id="shareBtn" aria-label="Share">${ic('ext')}</button>
   ${btnHTML(p, true)}</div>
+  ${p.pay_link && !isSold(p) && !isHeld(p) ? `<a class="btn btn-pay" href="${esc(p.pay_link)}" target="_blank" rel="noopener">${ic('card')}Pay online now</a>` : ''}
   </div>`;
   const box = $('#mbox');
   box.querySelector('.m-close').onclick = closeAll;
@@ -352,7 +386,7 @@ $$('.reveal').forEach(el => io.observe(el));
     console.error(e); $('#grid').innerHTML = `<div class="empty">${ic('alert')}We couldn't load the products. Please refresh the page.</div>`; return;
   }
   CATS = S.categories || [];
-  cleanCart(); renderChrome(); renderChips(); render(); updSaved(); drawCart(); setupCalc();
+  cleanCart(); renderChrome(); renderDeals(); renderChips(); render(); updSaved(); drawCart(); setupCalc();
   const m = location.hash.match(/^#p=(.+)$/); if (m) openP(decodeURIComponent(m[1]));
 })();
 })();

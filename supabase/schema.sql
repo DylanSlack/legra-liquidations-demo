@@ -34,6 +34,9 @@ create table if not exists public.products (
   manifest    jsonb default '[]'::jsonb,
   images      text[] default '{}',
   sort        integer default 50,
+  manifest_file      text,
+  manifest_file_name text,
+  pay_link    text,
   created_at  timestamptz default now(),
   updated_at  timestamptz default now()
 );
@@ -55,7 +58,7 @@ create table if not exists public.orders (
   note          text,
   items         jsonb default '[]'::jsonb,
   subtotal      numeric,
-  status        text default 'new' check (status in ('new','confirmed','paid','done','cancelled'))
+  status        text default 'new' check (status in ('new','awaiting','paid','done','cancelled'))
 );
 
 -- 5) Seguridad (RLS)
@@ -97,6 +100,16 @@ drop policy if exists "fotos: admin cambia" on storage.objects;
 create policy "fotos: admin cambia" on storage.objects for update using (bucket_id = 'product-images' and public.is_admin());
 drop policy if exists "fotos: admin borra" on storage.objects;
 create policy "fotos: admin borra" on storage.objects for delete using (bucket_id = 'product-images' and public.is_admin());
+
+-- 6b) Manifiestos (Excel/CSV/PDF)
+insert into storage.buckets (id, name, public)
+values ('manifests', 'manifests', true)
+on conflict (id) do nothing;
+
+drop policy if exists "manifiestos: admin sube" on storage.objects;
+create policy "manifiestos: admin sube" on storage.objects for insert with check (bucket_id = 'manifests' and public.is_admin());
+drop policy if exists "manifiestos: admin borra" on storage.objects;
+create policy "manifiestos: admin borra" on storage.objects for delete using (bucket_id = 'manifests' and public.is_admin());
 
 -- 7) Quién puede entrar al panel (cambia/agrega correos)
 insert into public.admins (email) values ('dylanslack12.ro@gmail.com') on conflict do nothing;
