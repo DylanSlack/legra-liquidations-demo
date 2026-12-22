@@ -10,12 +10,6 @@ const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 
 const KIND = { pallet: 'Pallet', tote: 'Tote', box: 'Box', item: 'Single item', truckload: 'Truckload' };
 const BUDGETS = [{ id: 'b1', label: 'Under $100', min: 0, max: 100 }, { id: 'b2', label: '$100 to $300', min: 100, max: 300 }, { id: 'b3', label: '$300 to $600', min: 300, max: 600 }, { id: 'b4', label: '$600 and up', min: 600, max: 1e9 }];
-// Hero callouts: what you can see in a given photo. x/y are % of the photo; side = where the label sits.
-const PINS = {
-  'assets/img/mixed-pallet-1.jpg': [
-    { x: 30, y: 44, t: 'Converse', side: 'l' }, { x: 61, y: 54, t: 'Ice cream maker', side: 'r' }, { x: 29, y: 50.5, t: 'Roller skates', side: 'l' },
-    { x: 87, y: 40, t: 'Radio Flyer wagon', side: 'l' }, { x: 83, y: 76, t: 'Jetson scooter', side: 'l' }]
-};
 const LOTS = ['pallet', 'tote', 'box', 'truckload'];
 
 let P = [], S = {}, CATS = [], annTimer;
@@ -49,12 +43,7 @@ function renderChrome() {
   let ai = 0; const annEl = $('#ann'); annEl.textContent = ann[0]; clearInterval(annTimer);
   if (ann.length > 1) annTimer = setInterval(() => { annEl.classList.add('out'); setTimeout(() => { ai = (ai + 1) % ann.length; annEl.textContent = ann[ai]; annEl.classList.remove('out'); }, 260); }, 4500);
 
-  const feat = P.filter(p => !isSold(p) && !isHeld(p) && (p.images || []).length);
-  const a = feat.find(p => PINS[p.images[0]]) || feat.find(p => p.kind === 'pallet') || feat[0];
-  $('#heroShot').innerHTML = a ? `<div class="shot"><img src="${img(a)}" alt="${esc(a.title)}" fetchpriority="high">
-    ${(PINS[a.images[0]] || []).map((n, i) => `<span class="pin ${n.side}" style="left:${n.x}%;top:${n.y}%;--d:${.5 + i * .13}s"><b>${esc(n.t)}</b></span>`).join('')}</div>
-    <button class="lot" id="heroLot"><span class="lot-p">${a.price == null ? 'Ask for price' : fmt(a.price)}</span><span class="lot-t">${esc(a.title)}<small>See this ${a.kind === 'pallet' ? 'pallet' : 'item'} ${ic('arrow')}</small></span></button>` : '';
-  if (a) $('#heroLot').onclick = () => openP(a.id);
+  renderHero();
 
   $('#budget').innerHTML = '<option value="">Any price</option>' + BUDGETS.map(b => `<option value="${b.id}">${b.label}</option>`).join('');
   $('#budget').onchange = e => { state.budget = BUDGETS.find(b => b.id === e.target.value) || null; render(); };
@@ -82,6 +71,32 @@ function renderChrome() {
   [$('#whatnotBtn'), $('#mWhatnot')].forEach(a => { if (S.whatnot_url) { a.href = S.whatnot_url; a.target = '_blank'; a.rel = 'noopener'; } a.onclick = wn; });
 
   renderShows();
+}
+
+/* ---------- hero: the 3D pallet, one labelled box per product in stock ---------- */
+let heroId;
+function heroLot(p) {
+  heroId = p.id; const b = $('#heroLot'), first = b.hidden; b.hidden = false;
+  const fill = () => { b.innerHTML = `<img src="${img(p)}" alt=""><span class="lot-t">${esc(p.title)}<small>${p.price == null ? 'Ask for price' : (p.price_from ? 'From ' : '') + fmt(p.price)}</small></span>${ic('arrow')}`; };
+  if (first) fill(); else { b.classList.add('swap'); setTimeout(() => { fill(); b.classList.remove('swap'); }, 180); }
+}
+$('#heroLot').onclick = () => heroId && openP(heroId);
+function renderHero() {
+  const list = P.filter(p => !isSold(p) && !isHeld(p) && (p.images || []).length).sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || (a.sort ?? 999) - (b.sort ?? 999)).slice(0, 9);
+  if (!list.length) return;
+  heroLot(list[0]);
+  const flat = () => { $('#hero').classList.add('flat'); $('#stage').innerHTML = `<img src="${img(list[0])}" alt="">`; };
+  let gl = false; try { gl = !!document.createElement('canvas').getContext('webgl2'); } catch (e) {}
+  if (!gl) return flat();
+  import('./hero3d.min.js').then(m => m.mount($('#stage'), {
+    items: list.map(p => ({ id: p.id, title: p.title, price: p.price, from: p.price_from, img: img(p) })), logo: D.img('assets/brand/logo.jpg'),
+    area() {
+      const s = $('#stage').getBoundingClientRect(), c = $('.hero-copy').getBoundingClientRect(), a = $('.hero-act').getBoundingClientRect(), h = $('#hdr').offsetHeight;
+      if (isM()) return { x: 10, y: c.bottom - s.top + 12, w: s.width - 20, h: a.top - c.bottom - 30 };
+      const x = s.width * .52, right = Math.max(24, (s.width - 1500) / 2); return { x, y: h + 16, w: s.width - x - right, h: s.height - h - 64 };
+    },
+    onFocus: i => { if (i.id !== heroId) heroLot(byId(i.id)); }, onOpen: openP
+  })).catch(e => { console.warn(e); $('#stage').textContent = ''; flat(); });
 }
 
 /* ---------- live shows ---------- */

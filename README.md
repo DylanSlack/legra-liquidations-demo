@@ -28,7 +28,7 @@ supabase/schema.sql   Tablas, seguridad (RLS) y bucket de fotos
 supabase/seed.sql     Carga los productos y ajustes actuales a Supabase
 ```
 
-**Etiquetas del hero:** las que señalan artículos sobre la foto de la paleta están en `PINS`, al inicio de `js/store.js`, y van ligadas a esa foto. Si la paleta se vende, el hero muestra otro producto disponible sin etiquetas.
+**Paleta 3D del hero:** cada caja es un producto disponible (hasta 9, primero los destacados), así que se actualiza sola cuando se publica o se vende algo. El código está en `src/hero3d.js` y la tienda carga la versión compilada `js/hero3d.min.js`. Si cambias el código, compílalo con `npm i three esbuild && npx esbuild src/hero3d.js --bundle --minify --format=esm --outfile=js/hero3d.min.js` (no subas `node_modules`). En celulares sin WebGL sale la foto del primer producto.
 
 ## Los dos modos
 
