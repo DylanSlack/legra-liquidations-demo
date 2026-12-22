@@ -18,13 +18,13 @@
 
   function loadScript(src) {
     return new Promise((res, rej) => {
-      const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('No se pudo cargar ' + src));
+      const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src));
       document.head.appendChild(s);
     });
   }
   async function fetchJSON(path) {
     const r = await fetch(BASE + path, { cache: 'no-store' });
-    if (!r.ok) throw new Error('No se pudo leer ' + path);
+    if (!r.ok) throw new Error('Could not read ' + path);
     return r.json();
   }
 
@@ -34,7 +34,7 @@
   function writeLS() {
     demo.updated = new Date().toISOString();
     try { localStorage.setItem(LS_KEY, JSON.stringify(demo)); }
-    catch (e) { throw new Error('El almacenamiento del navegador está lleno. Usa fotos más livianas o exporta y reinicia la demo.'); }
+    catch (e) { throw new Error('This browser’s storage is full. Use smaller photos, or export your data and reset the demo.'); }
   }
   async function seedDemo() {
     const [products, settings] = await Promise.all([fetchJSON('data/products.json'), fetchJSON('data/settings.json')]);
@@ -147,7 +147,7 @@
         if (error) throw error;
         return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl;
       }
-      if (file.size > 2.5 * 1024 * 1024) throw new Error('En modo demo el archivo debe pesar menos de 2.5 MB');
+      if (file.size > 2.5 * 1024 * 1024) throw new Error('In demo mode the file must be under 2.5 MB');
       return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
     },
 

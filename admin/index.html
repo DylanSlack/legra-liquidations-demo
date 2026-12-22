@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B1E4D">
 <meta name="robots" content="noindex,nofollow">
-<title>Panel — Legra Liquidations</title>
+<title>Admin — Legra Liquidations</title>
 <link rel="icon" href="../assets/brand/logo.jpg">
 <link rel="stylesheet" href="../css/fonts.css">
 <link rel="stylesheet" href="../css/admin.css">
@@ -17,41 +17,41 @@
 <section class="login hidden" id="loginView">
   <form class="login-card" id="loginForm">
     <img class="lg" src="../assets/brand/logo.jpg" alt="Legra Liquidations">
-    <h1 class="hc">Panel de la tienda</h1>
-    <p class="sub">Administra productos, pedidos y la información de tu tienda.</p>
-    <div class="demo-note hidden" id="demoNote"><svg class="i"><use href="#i-alert"/></svg><span><b>Acceso abierto.</b> Mientras probamos el panel puede entrar con los datos que ya están puestos, solo toque "Entrar".</span></div>
-    <div class="fld"><label>Correo</label><input class="in" type="email" name="email" autocomplete="username" required id="lgEmail"></div>
-    <div class="fld"><label>Contraseña</label><input class="in" type="password" name="password" autocomplete="current-password" required id="lgPass"></div>
+    <h1 class="hc">Store admin</h1>
+    <p class="sub">Manage your products, orders and store information.</p>
+    <div class="demo-note hidden" id="demoNote"><svg class="i"><use href="#i-alert"/></svg><span><b>Open access.</b> While the panel is being tested, the login is already filled in. Just tap "Sign in".</span></div>
+    <div class="fld"><label>Email</label><input class="in" type="email" name="email" autocomplete="username" required id="lgEmail"></div>
+    <div class="fld"><label>Password</label><input class="in" type="password" name="password" autocomplete="current-password" required id="lgPass"></div>
     <p class="sub hidden" id="loginErr" style="color:var(--red);margin:0 0 12px;text-align:left"></p>
-    <button class="btn b-navy block" id="loginBtn"><svg class="i"><use href="#i-lock"/></svg>Entrar</button>
-    <button type="button" class="btn b-gold block hidden" id="demoBtn" style="margin-top:10px">Entrar a la demo</button>
-    <a href="../" class="btn b-ghost block" style="margin-top:10px"><svg class="i"><use href="#i-store"/></svg>Ver tienda</a>
+    <button class="btn b-navy block" id="loginBtn"><svg class="i"><use href="#i-lock"/></svg>Sign in</button>
+    <button type="button" class="btn b-gold block hidden" id="demoBtn" style="margin-top:10px">Open the demo</button>
+    <a href="../" class="btn b-ghost block" style="margin-top:10px"><svg class="i"><use href="#i-store"/></svg>View store</a>
   </form>
 </section>
 
 <!-- App -->
 <div id="app" class="hidden">
   <header class="top">
-    <a class="lg" href="#/inicio"><img src="../assets/brand/logo.jpg" alt=""></a>
-    <div class="ttl" id="topTitle">Panel</div>
+    <a class="lg" href="#/home"><img src="../assets/brand/logo.jpg" alt=""></a>
+    <div class="ttl" id="topTitle">Admin</div>
     <span class="mode" id="modeBadge">Demo</span>
-    <a class="tbtn" href="../" target="_blank" rel="noopener" aria-label="Ver tienda"><svg class="i"><use href="#i-ext"/></svg></a>
+    <a class="tbtn" href="../" target="_blank" rel="noopener" aria-label="View store"><svg class="i"><use href="#i-ext"/></svg></a>
   </header>
   <nav class="side" id="side">
-    <a href="#/inicio" data-r="inicio"><svg class="i"><use href="#i-home"/></svg>Inicio</a>
-    <a href="#/analitica" data-r="analitica"><svg class="i"><use href="#i-trend"/></svg>Analítica</a>
-    <a href="#/productos" data-r="productos"><svg class="i"><use href="#i-box"/></svg>Productos</a>
-    <a href="#/pedidos" data-r="pedidos"><svg class="i"><use href="#i-receipt"/></svg>Pedidos</a>
-    <a href="#/ajustes" data-r="ajustes"><svg class="i"><use href="#i-gear"/></svg>Ajustes</a>
-    <a href="#/producto/nuevo" class="btn b-red new" style="color:#fff;justify-content:center"><svg class="i"><use href="#i-plus"/></svg>Nuevo producto</a>
+    <a href="#/home" data-r="home"><svg class="i"><use href="#i-home"/></svg>Home</a>
+    <a href="#/analytics" data-r="analytics"><svg class="i"><use href="#i-trend"/></svg>Analytics</a>
+    <a href="#/products" data-r="products"><svg class="i"><use href="#i-box"/></svg>Products</a>
+    <a href="#/orders" data-r="orders"><svg class="i"><use href="#i-receipt"/></svg>Orders</a>
+    <a href="#/settings" data-r="settings"><svg class="i"><use href="#i-gear"/></svg>Settings</a>
+    <a href="#/product/new" class="btn b-red new" style="color:#fff;justify-content:center"><svg class="i"><use href="#i-plus"/></svg>New product</a>
   </nav>
   <main class="view" id="view"></main>
   <nav class="bnav" id="bnav">
-    <a href="#/inicio" data-r="inicio"><svg class="i"><use href="#i-home"/></svg>Inicio</a>
-    <a href="#/productos" data-r="productos"><svg class="i"><use href="#i-box"/></svg>Productos</a>
-    <a href="#/analitica" data-r="analitica"><svg class="i"><use href="#i-trend"/></svg>Analítica</a>
-    <a href="#/pedidos" data-r="pedidos"><svg class="i"><use href="#i-receipt"/></svg>Pedidos<span class="nbadge hidden" id="ordBadge"></span></a>
-    <a href="#/ajustes" data-r="ajustes"><svg class="i"><use href="#i-gear"/></svg>Ajustes</a>
+    <a href="#/home" data-r="home"><svg class="i"><use href="#i-home"/></svg>Home</a>
+    <a href="#/products" data-r="products"><svg class="i"><use href="#i-box"/></svg>Products</a>
+    <a href="#/analytics" data-r="analytics"><svg class="i"><use href="#i-trend"/></svg>Analytics</a>
+    <a href="#/orders" data-r="orders"><svg class="i"><use href="#i-receipt"/></svg>Orders<span class="nbadge hidden" id="ordBadge"></span></a>
+    <a href="#/settings" data-r="settings"><svg class="i"><use href="#i-gear"/></svg>Settings</a>
   </nav>
 </div>
 

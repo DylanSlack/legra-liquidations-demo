@@ -10,78 +10,55 @@
 <meta property="og:description" content="Pallets, reseller totes, scooters, e-bikes and more. Fresh drops and live shows on Whatnot.">
 <meta property="og:image" content="assets/img/mixed-pallet-1.jpg">
 <link rel="icon" href="assets/brand/logo.jpg">
-<link rel="preload" href="assets/fonts/BarlowCondensed-BlackItalic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/Archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/store.css">
-<link rel="stylesheet" href="css/store-extra.css">
 </head>
 <body>
 <script src="js/icons.js"></script>
 
+<a class="skip" href="#shop">Skip to products</a>
 <div class="demo" id="previewBar" hidden>Preview version — our full online store is almost ready</div>
-<div class="ann"><div class="ann-track" id="ann"></div></div>
 
 <header id="hdr">
   <div class="wrap hdr">
-    <button class="icon-btn light m-only" id="menuBtn" aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></button>
-    <a href="#top" class="logo"><img src="assets/brand/logo.jpg" alt="Legra Liquidations"></a>
-    <nav class="main">
+    <button class="icon-btn m-only" id="menuBtn" aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></button>
+    <a href="#top" class="logo"><img src="assets/brand/logo.jpg" alt="Legra Liquidations" width="420" height="392"></a>
+    <nav class="main" aria-label="Main">
       <a href="#shop">Shop</a>
-      <a href="#deals">Deals</a>
-      <a href="#categories">Categories</a>
-      <a href="#calc">Profit Calc</a>
-      <a href="#truckloads">Bulk Orders</a>
-      <a href="#live" class="live"><span class="dot-live"></span>Live</a>
+      <a href="#how">How it works</a>
+      <a href="#truckloads">Bulk orders</a>
+      <a href="#calc">Profit calculator</a>
+      <a href="#live">Live shows</a>
     </nav>
-    <span class="spacer m-only"></span>
-    <label class="search d-only"><svg class="i"><use href="#i-search"/></svg><input class="qinput" placeholder="Search pallets, scooters, totes…"></label>
-    <button class="icon-btn light m-only" id="searchBtn" aria-label="Search"><svg class="i"><use href="#i-search"/></svg></button>
-    <button class="icon-btn d-only" id="cartBtn" aria-label="Cart"><svg class="i"><use href="#i-cart"/></svg><span class="badge-count cnt" data-n="0"></span></button>
+    <label class="search d-only"><svg class="i"><use href="#i-search"/></svg><input class="qinput" type="search" aria-label="Search products" placeholder="Search pallets, scooters, totes"></label>
+    <button class="icon-btn m-only" id="searchBtn" aria-label="Search"><svg class="i"><use href="#i-search"/></svg></button>
+    <button class="cart-btn d-only" id="cartBtn"><svg class="i"><use href="#i-cart"/></svg>Cart<span class="badge-count cnt" data-n="0"></span></button>
   </div>
 </header>
 
 <main id="top">
-<section class="hero" style="padding:0">
-  <div class="streak" style="top:18%;height:70px"></div><div class="streak" style="top:64%;height:26px;opacity:.7"></div>
-  <div class="hero-grid">
-    <div>
-      <span class="eyebrow"><b>NEW</b> Fresh drops just landed</span>
-      <h1 class="h-cond"><span>Pallets.</span><span class="stroke">Totes.</span><span class="gold">Big Deals.</span></h1>
-      <span class="script">Cheaper Than Wholesale</span>
-      <p class="lead">Brand-name returns and overstock — full pallets, reseller shoe totes, scooters, e-bikes, kids ride-ons and more. Pick up locally by appointment.</p>
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <h1>See what’s on the pallet before you buy it.</h1>
+      <p class="lead">Returns and overstock, cheaper than wholesale. Every pallet, shoe tote and scooter is shown in real photos, ready for pickup in Linden, NJ.</p>
       <div class="cta-row">
-        <a href="#shop" class="btn btn-gold">Shop Now <svg class="i"><use href="#i-arrow"/></svg></a>
-        <a href="#live" class="btn btn-ghost"><span class="dot-live" style="background:var(--red)"></span>Watch Live</a>
-      </div>
-      <div class="hero-visual m" id="heroM"></div>
-      <div class="stats">
-        <div class="stat"><b>Pallets</b><span>&amp; bulk lots</span></div>
-        <div class="stat"><b>Singles</b><span>Scooters &amp; more</span></div>
-        <div class="stat"><b>Local</b><span>Pickup</span></div>
+        <a href="#shop" class="btn btn-navy">Shop what’s in stock</a>
+        <a href="#how" class="btn btn-line">How buying works</a>
       </div>
     </div>
-    <div class="hero-visual d-only" id="heroD" style="display:block"></div>
+    <div class="hero-shot" id="heroShot"></div>
   </div>
 </section>
 
-<div class="trust"><div class="trust-row hscroll" id="trust"></div></div>
-
-<section id="categories">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <div><span class="kicker"><svg class="i"><use href="#i-star"/></svg>Shop by category</span><h2 class="h-cond">Find your<br>next flip</h2></div>
-      <p>From full pallets and shoe totes to scooters and e-bikes — real photos of what we have in the warehouse right now.</p>
-    </div>
-    <div class="cats hscroll reveal" id="cats"></div>
-    <div class="budget reveal" id="budget"></div>
-  </div>
-</section>
+<div class="ann"><div class="wrap"><p id="ann" aria-live="off"></p></div></div>
 
 <section id="deals" class="deals" hidden>
   <div class="wrap">
-    <div class="sec-head reveal">
-      <div><span class="kicker"><svg class="i"><use href="#i-tag"/></svg>Single item deals</span><h2 class="h-cond">Discounted<br>items</h2></div>
-      <div class="deals-side"><p>One-of-a-kind finds from our latest loads — irons, home goods, women's items, shoes and more. New items every morning.</p><button class="link-more" id="dealsAll"><span id="dealsCount"></span> · See all <svg class="i"><use href="#i-arrow"/></svg></button></div>
+    <div class="sec-head">
+      <h2>Discounted items</h2>
+      <button class="link-more" id="dealsAll">See all <span id="dealsCount"></span><svg class="i"><use href="#i-arrow"/></svg></button>
     </div>
     <div class="deals-grid hscroll" id="dealsGrid"></div>
   </div>
@@ -89,133 +66,118 @@
 
 <section id="shop">
   <div class="wrap">
-    <div class="sec-head reveal">
-      <div><span class="kicker"><svg class="i"><use href="#i-star"/></svg>Fresh drops</span><h2 class="h-cond">Available<br>now</h2></div>
-      <p class="d-only" style="display:block">Pallet and tote prices are for the whole lot. When it's gone, it's gone — send your order and we'll confirm it on WhatsApp.</p>
+    <div class="sec-head">
+      <h2>In stock now</h2>
+      <p>Pallet and tote prices are for the whole lot. Once a lot sells, it’s gone.</p>
     </div>
-    <label class="m-search"><svg class="i"><use href="#i-search"/></svg><input class="qinput" id="mq" placeholder="Search pallets, scooters, totes…"></label>
-    <div class="filterbar">
-      <div class="toolbar">
-        <div class="chips hscroll" id="chips"></div>
-        <div class="sp"></div>
-        <div class="tools2" style="display:flex;gap:12px;align-items:center">
-          <label class="switch"><input type="checkbox" id="lotsOnly"><i></i>Bulk lots only</label>
-          <select class="sel" id="sort" aria-label="Sort">
-            <option value="feat">Featured</option>
-            <option value="new">Newest</option>
-            <option value="low">Price: low to high</option>
-            <option value="high">Price: high to low</option>
-          </select>
-        </div>
-      </div>
+    <div class="chips hscroll" id="chips"></div>
+    <div class="toolbar">
+      <label class="m-search"><svg class="i"><use href="#i-search"/></svg><input class="qinput" id="mq" type="search" aria-label="Search products" placeholder="Search pallets, scooters, totes"></label>
+      <div class="result-line" id="resLine"></div>
+      <label class="switch"><input type="checkbox" id="lotsOnly"><i></i>Bulk lots only</label>
+      <select class="sel" id="budget" aria-label="Price range"></select>
+      <select class="sel" id="sort" aria-label="Sort">
+        <option value="feat">Featured first</option>
+        <option value="new">Newest first</option>
+        <option value="low">Price: low to high</option>
+        <option value="high">Price: high to low</option>
+      </select>
     </div>
-    <div class="result-line" id="resLine"></div>
     <div class="grid" id="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
   </div>
 </section>
 
-<section id="calc" style="background:var(--paper)">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <div><span class="kicker"><svg class="i"><use href="#i-star"/></svg>Reseller tools</span><h2 class="h-cond">Flip profit<br>calculator</h2></div>
-      <p>Pick something from the store, enter what you think you can resell it for, and see your estimated profit before you buy.</p>
+<section class="how" id="how">
+  <div class="wrap how-grid">
+    <div>
+      <h2>From cart to pickup</h2>
+      <ol class="steps" id="steps"></ol>
     </div>
-    <div class="calc reveal">
-      <div class="calc-in">
-        <div class="field"><label>Choose a product</label><select id="cLoad"></select></div>
-        <div class="field"><label for="cResale">Your estimated resale value</label>
-          <div class="money-in"><span>$</span><input type="number" id="cResale" inputmode="decimal" min="0" step="10"></div>
-          <div class="hint">What you expect to get if you sell everything (Marketplace, eBay, Whatnot, flea market…).</div></div>
-        <div class="field"><label>Sell-through <output id="oThru">85%</output></label><input type="range" id="cThru" min="40" max="100" value="85"><div class="hint">Share of items you expect to actually sell.</div></div>
-        <div class="field" style="margin:0"><label>Platform fees <output id="oFee">10%</output></label><input type="range" id="cFee" min="0" max="25" value="10"></div>
-      </div>
-      <div class="calc-out">
-        <span class="kicker" style="color:var(--gold)">Estimated profit</span>
-        <div class="big-profit" id="oProfit">$0</div>
-        <span class="roi" id="oRoi"><svg class="i"><use href="#i-trend"/></svg>0% ROI</span>
-        <div class="out-rows">
-          <div class="out-row"><span>Your cost</span><b id="oCost">$0</b></div>
-          <div class="out-row"><span>Est. revenue</span><b id="oRev">$0</b></div>
-          <div class="out-row"><span>Fees</span><b id="oFees">$0</b></div>
-        </div>
-        <p style="font-size:12px;color:#7f8db0;margin-top:16px;position:relative">Estimates only — results vary by condition, market and selling channel.</p>
-      </div>
-    </div>
+    <aside class="pickup">
+      <h3>Pickup in Linden, NJ</h3>
+      <ul id="visit"></ul>
+      <a class="btn btn-gold" id="mapBtn" target="_blank" rel="noopener"><svg class="i"><use href="#i-pin"/></svg>Get directions</a>
+      <p>Buying a pallet? Bring a truck, trailer or van with enough room.</p>
+    </aside>
   </div>
 </section>
 
-<section class="how" id="how" style="background:#fff">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <div><span class="kicker"><svg class="i"><use href="#i-star"/></svg>Simple process</span><h2 class="h-cond">How it works</h2></div>
-      <p>First time buying from us? Here's exactly what happens after you send your order.</p>
+<section id="truckloads" class="bulk">
+  <div class="wrap bulk-grid">
+    <div>
+      <h2>Buying for a store? Ask for a bulk price.</h2>
+      <p class="lead">Bin stores, flea-market vendors and live sellers can bundle multiple pallets, shoe loads or a full truckload. Tell us what you sell and we’ll put an offer together.</p>
+      <div class="bulk-pics" id="bulkPics"></div>
     </div>
-    <div class="steps hscroll reveal" id="steps"></div>
+    <form class="form" id="quoteForm">
+      <h3>Request a quote</h3>
+      <div class="full"><label for="qName">Name</label><input id="qName" name="name" required autocomplete="name"></div>
+      <div class="full"><label for="qPhone">Phone</label><input id="qPhone" name="phone" required type="tel" autocomplete="tel"></div>
+      <div><label for="qWhat">Looking for</label><select id="qWhat" name="what"><option>Mixed pallets</option><option>Shoe totes / pallets</option><option>Scooters &amp; e-bikes</option><option>Furniture</option><option>Truckload</option></select></div>
+      <div><label for="qQty">Quantity</label><select id="qQty" name="qty"><option>2 – 4 pallets</option><option>5 – 9 pallets</option><option>10+ pallets</option><option>Full truckload</option></select></div>
+      <div class="full"><label for="qZip">ZIP code, if you need delivery</label><input id="qZip" name="zip" inputmode="numeric" autocomplete="postal-code"></div>
+      <div class="full"><button class="btn btn-wa"><svg class="i"><use href="#i-wa"/></svg>Send on WhatsApp</button></div>
+    </form>
   </div>
 </section>
 
 <section class="live-sec" id="live">
-  <div class="live-bg">LIVE • BID • WIN • LIVE • BID • WIN • LIVE • BID • WIN • LIVE • BID • WIN •</div>
   <div class="wrap live-grid">
-    <div class="reveal"><div class="phone"><img src="assets/brand/flyer.jpg" alt="Legra Liquidations live on Whatnot"><div class="ov"><span><span class="dot-live"></span>LIVE</span><span><svg class="i"><use href="#i-eye"/></svg>Bidding</span></div></div></div>
-    <div class="reveal">
-      <span class="live-badge"><span class="dot-live"></span>LIVE ON WHATNOT</span>
-      <h2 class="h-cond">Bid live.<br>Win big.<br><span class="gold">Pay less.</span></h2>
-      <p class="lead">Join our live shows for women's shoes, totes, scooters and more — with starting bids way below retail. Follow us so you never miss a drop.</p>
+    <div>
+      <h2>Bid live on Whatnot</h2>
+      <p class="lead">We run live shows for women’s shoes, totes, scooters and more. Follow us and you’ll know when the next one starts.</p>
       <div id="countWrap"></div>
-      <a class="btn btn-gold" id="whatnotBtn" href="#live"><svg class="i"><use href="#i-play"/></svg>Follow on Whatnot</a>
       <div class="next-shows" id="shows"></div>
+      <a class="btn btn-gold" id="whatnotBtn" href="#live"><svg class="i"><use href="#i-play"/></svg>Follow on Whatnot</a>
     </div>
+    <img class="flyer" src="assets/brand/flyer.jpg" alt="Flyer for a Legra Liquidations women’s shoes live show on Whatnot" loading="lazy">
   </div>
 </section>
 
-<section id="truckloads">
+<section id="calc">
   <div class="wrap">
-    <div class="truck reveal">
-      <div class="truck-left">
-        <span class="kicker"><svg class="i"><use href="#i-star"/></svg>Bulk buyers</span>
-        <h2 class="h-cond">Need more?<br>Buy in bulk.</h2>
-        <p>Bin stores, flea-market vendors and resellers get the best deals buying in volume. Tell us what you sell and how much you need, and we'll put an offer together.</p>
-        <div class="tiers">
-          <div class="tier"><div class="l"><span class="ic"><svg class="i"><use href="#i-layers"/></svg></span><div>Multiple pallets<small>Mixed or single category</small></div></div><em>Ask for a bundle price</em></div>
-          <div class="tier"><div class="l"><span class="ic"><svg class="i"><use href="#i-shoe"/></svg></span><div>Shoe totes &amp; pallets<small>Great for live sellers</small></div></div><em>Ask us</em></div>
-          <div class="tier"><div class="l"><span class="ic"><svg class="i"><use href="#i-truck"/></svg></span><div>Truckloads<small>Quoted to your ZIP</small></div></div><em>Request a quote</em></div>
-        </div>
+    <div class="sec-head">
+      <h2>What could you make on it?</h2>
+      <p>Pick a lot, enter what you think it resells for, and check the numbers before you buy.</p>
+    </div>
+    <div class="calc">
+      <div class="calc-in">
+        <div class="field"><label for="cLoad">Product</label><select id="cLoad" class="sel"></select></div>
+        <div class="field"><label for="cResale">Total resale value</label>
+          <div class="money-in"><span>$</span><input type="number" id="cResale" inputmode="decimal" min="0" step="10"></div>
+          <div class="hint">What you’d get if everything sold. We start it at twice the price; change it to your own number.</div></div>
+        <div class="field"><label for="cThru">How much of it sells <output id="oThru">85%</output></label><input type="range" id="cThru" min="40" max="100" value="85"></div>
+        <div class="field"><label for="cFee">Selling fees <output id="oFee">10%</output></label><input type="range" id="cFee" min="0" max="25" value="10"></div>
       </div>
-      <div class="truck-right">
-        <h3>Request a quote</h3>
-        <p>Send it and we'll reply on WhatsApp.</p>
-        <form class="form" id="quoteForm">
-          <div class="full"><label>Name</label><input name="name" required placeholder="Your name" autocomplete="name"></div>
-          <div class="full"><label>Phone</label><input name="phone" required type="tel" placeholder="(555) 000-0000" autocomplete="tel"></div>
-          <div><label>Looking for</label><select name="what"><option>Mixed pallets</option><option>Shoe totes / pallets</option><option>Scooters &amp; e-bikes</option><option>Furniture</option><option>Truckload</option></select></div>
-          <div><label>Quantity</label><select name="qty"><option>2 – 4 pallets</option><option>5 – 9 pallets</option><option>10+ pallets</option><option>Full truckload</option></select></div>
-          <div class="full"><label>ZIP code</label><input name="zip" inputmode="numeric" placeholder="For delivery quote (optional)"></div>
-          <div class="full" style="margin-top:6px"><button class="btn btn-gold" style="width:100%"><svg class="i"><use href="#i-wa"/></svg>Send on WhatsApp</button></div>
-        </form>
+      <div class="calc-out">
+        <div class="out-row"><span>Sales</span><b id="oRev">$0</b></div>
+        <div class="out-row"><span>Fees</span><b id="oFees">$0</b></div>
+        <div class="out-row"><span>Your cost</span><b id="oCost">$0</b></div>
+        <div class="out-total"><span>Estimated profit</span><b class="big-profit" id="oProfit">$0</b><span class="roi" id="oRoi">0% return</span></div>
+        <p>An estimate only. Results depend on condition, market and where you sell.</p>
       </div>
     </div>
   </div>
 </section>
 
-<section style="background:#fff" id="faq">
+<section id="faq">
   <div class="wrap faq-wrap">
-    <div class="reveal">
-      <div class="sec-head" style="margin-bottom:10px"><div><span class="kicker"><svg class="i"><use href="#i-star"/></svg>Know before you buy</span><h2 class="h-cond">FAQ &amp;<br>conditions</h2></div></div>
-      <div class="cond-list">
-        <div><span class="ic" style="background:var(--green)"><svg class="i"><use href="#i-sparkle"/></svg></span><div><b>New / Overstock</b><small>Unused retail inventory, usually in original packaging.</small></div></div>
-        <div><span class="ic" style="background:var(--navy)"><svg class="i"><use href="#i-store"/></svg></span><div><b>Shelf Pulls / Open Box</b><small>Removed from store shelves or opened — box wear is normal.</small></div></div>
-        <div><span class="ic" style="background:var(--red)"><svg class="i"><use href="#i-return"/></svg></span><div><b>Customer Returns</b><small>Returned items. Mix of like-new, working and as-is.</small></div></div>
-      </div>
+    <div>
+      <h2>Before you buy</h2>
+      <dl class="cond-list">
+        <div><dt>New or overstock</dt><dd>Unused retail inventory, usually in original packaging.</dd></div>
+        <div><dt>Shelf pulls or open box</dt><dd>Taken off store shelves or opened. Box wear is normal.</dd></div>
+        <div><dt>Customer returns</dt><dd>A mix of like-new, working and as-is items.</dd></div>
+      </dl>
     </div>
-    <div class="reveal" id="faqs"></div>
+    <div id="faqs"></div>
   </div>
 </section>
 
 <section class="alerts">
   <div class="wrap">
-    <div><h2 class="h-cond">Get drop alerts first</h2><p>New loads go fast. Message us and we'll let you know when new merchandise lands.</p></div>
-    <form id="alertForm"><input name="name" required placeholder="Your name"><button class="btn btn-navy"><svg class="i"><use href="#i-bell"/></svg>Notify me</button></form>
+    <div><h2>Hear about new loads first</h2><p>Send us your name on WhatsApp and we’ll message you when new merchandise lands.</p></div>
+    <form id="alertForm"><input name="name" required placeholder="Your name" aria-label="Your name" autocomplete="name"><button class="btn btn-navy">Notify me</button></form>
   </div>
 </section>
 </main>
@@ -223,36 +185,32 @@
 <footer>
   <div class="wrap">
     <div class="f-grid">
-      <div>
-        <div class="f-logo"><img src="assets/brand/logo.jpg" alt="Legra Liquidations"></div>
-        <p style="line-height:1.6;max-width:300px">Liquidation pallets, totes and single deals — cheaper than wholesale.</p>
-        <div class="socials" id="socials"></div>
-      </div>
-      <div><h4>Shop</h4><ul><li><a href="#shop">All products</a></li><li><a href="#categories">Categories</a></li><li><a href="#truckloads">Bulk orders</a></li><li><a href="#live">Live shows</a></li></ul></div>
-      <div><h4>Help</h4><ul><li><a href="#how">How it works</a></li><li><a href="#calc">Profit calculator</a></li><li><a href="#faq">FAQ</a></li><li><a href="#" id="footWa">Message us</a></li></ul></div>
-      <div><h4>Visit</h4><ul id="visit"></ul></div>
+      <div class="f-logo"><img src="assets/brand/logo.jpg" alt="Legra Liquidations" loading="lazy"></div>
+      <ul><li><a href="#shop">Shop</a></li><li><a href="#truckloads">Bulk orders</a></li><li><a href="#live">Live shows</a></li></ul>
+      <ul><li><a href="#how">How it works</a></li><li><a href="#calc">Profit calculator</a></li><li><a href="#faq">Before you buy</a></li><li><a href="#" id="footWa">Message us</a></li></ul>
+      <div class="socials" id="socials"></div>
     </div>
-    <div class="f-bottom"><span>© <span id="yr">2026</span> Legra Liquidations. All rights reserved.</span><span>Website by Arasoft Solutions</span></div>
+    <div class="f-bottom"><span>© <span id="yr">2026</span> Legra Liquidations</span><span>Website by Arasoft Solutions</span></div>
   </div>
 </footer>
+
 
 <nav class="bnav" id="bnav">
   <a href="#top" data-sec="top" class="on"><svg class="i"><use href="#i-home"/></svg>Home</a>
   <a href="#shop" data-sec="shop"><svg class="i"><use href="#i-grid"/></svg>Shop</a>
-  <a href="#live" data-sec="live" class="live-b"><span class="lv"></span><svg class="i"><use href="#i-play"/></svg>Live</a>
-  <button id="savedBtn"><svg class="i"><use href="#i-heart"/></svg>Saved<span class="badge-count" id="savedCnt" data-n="0" style="border-color:#0b1a3f"></span></button>
+  <a href="#live" data-sec="live" class="live-b"><svg class="i"><use href="#i-play"/></svg>Live</a>
+  <button id="savedBtn"><svg class="i"><use href="#i-heart"/></svg>Saved<span class="badge-count" id="savedCnt" data-n="0"></span></button>
   <button class="cart-b" id="cartBtnM"><svg class="i"><use href="#i-cart"/></svg>Cart<span class="badge-count cnt" data-n="0"></span></button>
 </nav>
 
 <div class="mnav" id="mnav">
-  <div class="mnav-top"><span class="lg"><img src="assets/brand/logo.jpg" alt="Legra Liquidations"></span><button class="x" style="background:rgba(255,255,255,.12);color:#fff" id="mnavClose" aria-label="Close menu"><svg class="i"><use href="#i-x"/></svg></button></div>
-  <a class="big" href="#shop">Shop<svg class="i"><use href="#i-arrow"/></svg></a>
-  <a class="big" href="#deals">Deals<svg class="i"><use href="#i-arrow"/></svg></a>
-  <a class="big" href="#categories">Categories<svg class="i"><use href="#i-arrow"/></svg></a>
-  <a class="big" href="#calc">Profit calc<svg class="i"><use href="#i-arrow"/></svg></a>
-  <a class="big" href="#truckloads">Bulk orders<svg class="i"><use href="#i-arrow"/></svg></a>
-  <a class="big" href="#live">Live shows<svg class="i"><use href="#i-arrow"/></svg></a>
-  <a class="big" href="#faq">FAQ<svg class="i"><use href="#i-arrow"/></svg></a>
+  <div class="mnav-top"><span class="lg"><img src="assets/brand/logo.jpg" alt="Legra Liquidations"></span><button class="x" id="mnavClose" aria-label="Close menu"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <a class="big" href="#shop">Shop</a>
+  <a class="big" href="#how">How it works</a>
+  <a class="big" href="#truckloads">Bulk orders</a>
+  <a class="big" href="#calc">Profit calculator</a>
+  <a class="big" href="#live">Live shows</a>
+  <a class="big" href="#faq">Before you buy</a>
   <div class="foot">
     <div class="row"><a href="#" id="mCall"><svg class="i"><use href="#i-phone"/></svg>Call</a><a href="#" id="mWa"><svg class="i"><use href="#i-wa"/></svg>WhatsApp</a></div>
     <a class="btn btn-gold" href="#live" id="mWhatnot" style="width:100%"><svg class="i"><use href="#i-play"/></svg>Follow on Whatnot</a>

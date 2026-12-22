@@ -4,7 +4,7 @@ Tienda en línea para **Legra Liquidations** (pallets, totes, scooters y más) c
 Hecho por **Arasoft Solutions**.
 
 - **Tienda:** `/` (en inglés, para los clientes en EE. UU.)
-- **Panel:** `/admin` (en español, pensado para usarse desde el celular)
+- **Panel:** `/admin` (en inglés, pensado para usarse desde el celular)
 
 Es un sitio estático: no necesita compilar nada. Vercel o Netlify lo publican tal cual.
 
@@ -15,7 +15,7 @@ Es un sitio estático: no necesita compilar nada. Vercel o Netlify lo publican t
 ```
 index.html            Tienda
 admin/index.html      Panel administrativo
-css/                  Estilos (store.css, store-extra.css, admin.css, fonts.css)
+css/                  Estilos (store.css, admin.css, fonts.css — tipografía Archivo)
 js/config.js          << Aquí se conecta Supabase (URL + llave pública)
 js/data.js            Capa de datos: Supabase (modo en vivo) o JSON (modo demo)
 js/store.js           Lógica de la tienda
@@ -28,12 +28,14 @@ supabase/schema.sql   Tablas, seguridad (RLS) y bucket de fotos
 supabase/seed.sql     Carga los productos y ajustes actuales a Supabase
 ```
 
+**Etiquetas del hero:** las que señalan artículos sobre la foto de la paleta están en `PINS`, al inicio de `js/store.js`, y van ligadas a esa foto. Si la paleta se vende, el hero muestra otro producto disponible sin etiquetas.
+
 ## Los dos modos
 
 **Modo demo (como está ahora).** `js/config.js` está vacío.
 - La tienda lee `data/products.json` y `data/settings.json`.
 - El panel funciona completo (agregar, editar, fotos, pedidos, ajustes), pero **los cambios solo se guardan en el navegador donde se hicieron**. Los clientes no los ven.
-- Para publicar cambios hechos en demo: Panel > Ajustes > **Exportar datos**, y reemplazar `data/products.json` y `data/settings.json` en el repo.
+- Para publicar cambios hechos en demo: Panel > Settings > **Export data**, y reemplazar `data/products.json` y `data/settings.json` en el repo.
 
 **Modo en vivo (Supabase).** Cuando `js/config.js` tiene la URL y la llave:
 - Todo lo que se haga en el panel se publica al instante para los clientes.
@@ -62,7 +64,7 @@ supabase/seed.sql     Carga los productos y ajustes actuales a Supabase
    };
    ```
 7. **Subir el cambio** a GitHub (`main`). Vercel publica solo en ~30 segundos.
-8. Entrar a `/admin` con el correo y la contraseña del paso 4. La etiqueta arriba debe decir **En vivo**.
+8. Entrar a `/admin` con el correo y la contraseña del paso 4. La etiqueta arriba debe decir **Live**.
 
 La llave anon es pública por diseño (va en el navegador). Lo que protege los datos son las reglas RLS de `schema.sql`: el público solo puede **ver** productos y **crear** pedidos nuevos; solo los correos en `admins` pueden editar.
 
@@ -72,8 +74,8 @@ La llave anon es pública por diseño (va en el navegador). Lo que protege los d
 
 1. Agregan productos al carrito.
 2. Ponen nombre, teléfono, si recogen o quieren delivery.
-3. Se abre **WhatsApp** con el pedido escrito, dirigido al número de *Ajustes > WhatsApp*.
-4. En modo en vivo el pedido también queda en *Panel > Pedidos*, donde se marca Confirmado → Pagado → Entregado. Al marcarlo pagado, el panel ofrece marcar los productos como vendidos.
+3. Se abre **WhatsApp** con el pedido escrito, dirigido al número de *Settings > WhatsApp*.
+4. En modo en vivo el pedido también queda en *Panel > Orders*, donde se marca Awaiting payment → Paid → Completed. Al marcarlo pagado, el panel ofrece marcar los productos como vendidos.
 
 **Pendiente (fase siguiente):** pagos en línea con Stripe (tarjeta, Apple Pay, Google Pay). Se hace con una Edge Function de Supabase y la cuenta de Stripe del cliente.
 
@@ -87,7 +89,7 @@ La llave anon es pública por diseño (va en el navegador). Lo que protege los d
 - Fechas de los próximos shows de Whatnot.
 - Políticas: devoluciones, delivery/envíos.
 
-Todo eso se llena desde **Panel > Ajustes** y **Panel > Productos**, sin tocar código.
+Todo eso se llena desde **Panel > Settings** y **Panel > Products**, sin tocar código.
 
 ## Probar en tu computadora
 

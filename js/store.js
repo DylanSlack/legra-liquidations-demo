@@ -9,11 +9,16 @@ const isM = () => matchMedia('(max-width:820px)').matches;
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 
 const KIND = { pallet: 'Pallet', tote: 'Tote', box: 'Box', item: 'Single item', truckload: 'Truckload' };
-const COND_C = { 'New': 'green', 'Like New': 'green', 'Overstock': 'green', 'Open Box': 'navy', 'Shelf Pulls': 'navy', 'Customer Returns': 'red', 'Mixed': 'gold', 'As Is': 'red' };
-const BUDGETS = [{ id: 'b1', label: 'Under $100', min: 0, max: 100, sub: 'Kids & small deals', cls: '' }, { id: 'b2', label: '$100–$300', min: 100, max: 300, sub: 'Totes & scooters', cls: 'alt' }, { id: 'b3', label: '$300–$600', min: 300, max: 600, sub: 'E-bikes & more', cls: '' }, { id: 'b4', label: '$600+', min: 600, max: 1e9, sub: 'Full pallets', cls: 'alt2' }];
+const BUDGETS = [{ id: 'b1', label: 'Under $100', min: 0, max: 100 }, { id: 'b2', label: '$100 to $300', min: 100, max: 300 }, { id: 'b3', label: '$300 to $600', min: 300, max: 600 }, { id: 'b4', label: '$600 and up', min: 600, max: 1e9 }];
+// Hero callouts: what you can see in a given photo. x/y are % of the photo; side = where the label sits.
+const PINS = {
+  'assets/img/mixed-pallet-1.jpg': [
+    { x: 30, y: 44, t: 'Converse', side: 'l' }, { x: 61, y: 54, t: 'Ice cream maker', side: 'r' }, { x: 29, y: 50.5, t: 'Roller skates', side: 'l' },
+    { x: 87, y: 40, t: 'Radio Flyer wagon', side: 'l' }, { x: 83, y: 76, t: 'Jetson scooter', side: 'l' }]
+};
 const LOTS = ['pallet', 'tote', 'box', 'truckload'];
 
-let P = [], S = {}, CATS = [];
+let P = [], S = {}, CATS = [], annTimer;
 let state = { cat: 'all', q: '', lots: false, sort: 'feat', budget: null, saved: false };
 let cart = LS.get('legra_cart', []), saved = new Set(LS.get('legra_saved', [])), fulfil = 'pickup', drawerView = 'cart';
 
@@ -25,7 +30,8 @@ const isSold = p => p.status === 'sold' || p.quantity === 0;
 const isHeld = p => p.status === 'reserved';
 const maxQ = p => (typeof p.quantity === 'number' ? p.quantity : 99);
 const uLabel = p => p.units_label || KIND[p.kind] || '';
-const pill = p => p.condition ? `<span class="pill ${COND_C[p.condition] || 'soft'}">${esc(p.condition)}</span>` : `<span class="pill navy">${KIND[p.kind] || 'Deal'}</span>`;
+const kindLine = p => [KIND[p.kind], p.condition].filter(Boolean).join(', ');
+const stateTag = p => isSold(p) ? '<span class="tag">Sold out</span>' : isHeld(p) ? '<span class="tag gold">On hold</span>' : p.hot ? '<span class="tag red">Hot</span>' : '';
 const waNum = () => String(S.whatsapp || '').replace(/\D/g, '');
 function wa(text) {
   const n = waNum();
@@ -40,33 +46,28 @@ const shopUrl = id => location.href.split('#')[0] + '#p=' + encodeURIComponent(i
 function renderChrome() {
   $('#previewBar').hidden = !S.preview_banner;
   const ann = (S.announcements && S.announcements.length ? S.announcements : ['Cheaper than wholesale']);
-  const icons = ['truck', 'flame', 'play', 'layers', 'tag', 'star'];
-  const row = ann.map((t, i) => `<span>${ic(icons[i % icons.length])}${esc(t)}</span>`).join('');
-  $('#ann').innerHTML = row + row;
+  let ai = 0; const annEl = $('#ann'); annEl.textContent = ann[0]; clearInterval(annTimer);
+  if (ann.length > 1) annTimer = setInterval(() => { annEl.classList.add('out'); setTimeout(() => { ai = (ai + 1) % ann.length; annEl.textContent = ann[ai]; annEl.classList.remove('out'); }, 260); }, 4500);
 
-  const feat = P.filter(p => !isSold(p) && (p.images || []).length);
-  const a = feat.find(p => p.kind === 'pallet') || feat[0], b = feat.find(p => p !== a && p.featured) || feat[1] || a;
-  const heroV = a ? `<div class="sticker"><div><small>Below</small><big>Retail</big><small>Prices</small></div></div>
-   <div class="hv-card hv-a"><img src="${img(a)}" alt="${esc(a.title)}"></div>
-   <div class="hv-card hv-b"><img src="${img(b)}" alt="${esc(b.title)}"></div>
-   <div class="tag-float"><div class="ic">${ic('pin')}</div><div>Local pickup<small>${esc(S.pickup_note || 'By appointment')}</small></div></div>` : '';
-  $('#heroD').innerHTML = heroV; $('#heroM').innerHTML = heroV;
+  const feat = P.filter(p => !isSold(p) && !isHeld(p) && (p.images || []).length);
+  const a = feat.find(p => PINS[p.images[0]]) || feat.find(p => p.kind === 'pallet') || feat[0];
+  $('#heroShot').innerHTML = a ? `<div class="shot"><img src="${img(a)}" alt="${esc(a.title)}" fetchpriority="high">
+    ${(PINS[a.images[0]] || []).map((n, i) => `<span class="pin ${n.side}" style="left:${n.x}%;top:${n.y}%;--d:${.5 + i * .13}s"><b>${esc(n.t)}</b></span>`).join('')}</div>
+    <button class="lot" id="heroLot"><span class="lot-p">${a.price == null ? 'Ask for price' : fmt(a.price)}</span><span class="lot-t">${esc(a.title)}<small>See this ${a.kind === 'pallet' ? 'pallet' : 'item'} ${ic('arrow')}</small></span></button>` : '';
+  if (a) $('#heroLot').onclick = () => openP(a.id);
 
-  const TRUST = [['image', 'Real photos', 'What you see is what you get'], ['pin', 'Local pickup', S.pickup_note || 'By appointment'], ['wa', 'Easy ordering', 'Confirm on WhatsApp'], ['layers', 'Bulk deals', 'Pallets & totes'], ['play', 'Live on Whatnot', 'Bid on bins & lots']];
-  $('#trust').innerHTML = TRUST.map(t => `<div class="t-item"><span class="ic">${ic(t[0])}</span><div>${t[1]}<small>${esc(t[2])}</small></div></div>`).join('');
+  $('#budget').innerHTML = '<option value="">Any price</option>' + BUDGETS.map(b => `<option value="${b.id}">${b.label}</option>`).join('');
+  $('#budget').onchange = e => { state.budget = BUDGETS.find(b => b.id === e.target.value) || null; render(); };
 
-  const used = CATS.filter(c => P.some(p => p.category === c.id && !isSold(p)));
-  $('#cats').innerHTML = used.map(c => { const n = P.filter(p => p.category === c.id && !isSold(p)).length; return `<button class="cat" data-cat="${c.id}"><div class="ic">${ic(c.icon || 'box')}</div><h3>${esc(c.name)}</h3><span>${n} available ${ic('chev')}</span></button>`; }).join('');
-  $$('#cats .cat').forEach(b => b.onclick = () => pickCat(b.dataset.cat));
-  $('#budget').innerHTML = BUDGETS.map(b => `<button class="bud ${b.cls}" data-b="${b.id}"><small>Shop by budget</small><b>${b.label}</b><span>${b.sub} ${ic('arrow')}</span></button>`).join('');
-  $$('#budget .bud').forEach(b => b.onclick = () => pickBudget(b.dataset.b));
-
-  const STEPS = [['search', 'Pick your deal', 'Browse pallets, totes and single items with real photos from our warehouse.'], ['wa', 'Send your order', 'Add to cart and send it. We confirm availability with you on WhatsApp.'], ['cal', 'Pay & pick up', 'We agree on payment and a pickup time. Pallets are loaded for you.'], ['dollar', 'Resell & profit', 'Flip it on Whatnot, eBay, Marketplace, flea markets or your own bin store.']];
-  $('#steps').innerHTML = STEPS.map(s => `<div class="step"><div class="ic">${ic(s[0])}</div><h3>${s[1]}</h3><p>${s[2]}</p></div>`).join('');
+  const STEPS = [['Add what you want to the cart', 'Pallets, totes and single items can go in the same order.'], ['Send the order on WhatsApp', 'No payment is taken on this site. We check that everything is still available.'], ['Agree on payment and a time', 'We send you the payment details privately and set your pickup appointment.'], ['Pick it up', 'Come by the warehouse, or ask us for a delivery quote.']];
+  $('#steps').innerHTML = STEPS.map(s => `<li><h3>${s[0]}</h3><p>${s[1]}</p></li>`).join('');
+  $('#mapBtn').hidden = !S.address; $('#mapBtn').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(S.address || '');
+  $('#bulkPics').innerHTML = P.filter(p => LOTS.includes(p.kind) && !isSold(p) && (p.images || []).length).slice(0, 4).map(p => `<button data-lot="${esc(p.id)}"><img src="${img(p)}" alt="${esc(p.title)}" loading="lazy"></button>`).join('');
+  $$('#bulkPics button').forEach(b => b.onclick = () => openP(b.dataset.lot));
 
   const faq = S.faq || [];
-  $('#faqs').innerHTML = faq.map(f => `<div class="faq"><button>${esc(f[0])}<span>${ic('plus')}</span></button><div class="ans"><p>${esc(f[1])}</p></div></div>`).join('');
-  $$('#faqs .faq button').forEach(b => b.onclick = () => { const f = b.parentElement, a = f.querySelector('.ans'); const open = f.classList.toggle('open'); a.style.maxHeight = open ? a.scrollHeight + 'px' : 0; });
+  $('#faqs').innerHTML = faq.map(f => `<div class="faq"><button aria-expanded="false">${esc(f[0])}${ic('plus')}</button><div class="ans"><p>${esc(f[1])}</p></div></div>`).join('');
+  $$('#faqs .faq button').forEach(b => b.onclick = () => { const f = b.parentElement, a = f.querySelector('.ans'); const open = f.classList.toggle('open'); b.setAttribute('aria-expanded', open); a.style.maxHeight = open ? a.scrollHeight + 'px' : 0; });
 
   const visit = [[S.address, 'pin'], [S.phone, 'phone'], [S.email, 'mail'], [S.hours, 'clock'], [S.pickup_note, 'cal']].filter(x => x[0]);
   $('#visit').innerHTML = visit.map(([t, i]) => `<li>${ic(i)}${esc(t)}</li>`).join('') || `<li>${ic('cal')}Pickup by appointment</li>`;
@@ -114,7 +115,7 @@ function renderDeals() {
   const sec = $('#deals'); if (!sec) return;
   const list = P.filter(p => p.category === 'discount' && !isSold(p)).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
   sec.hidden = !list.length; if (!list.length) return;
-  $('#dealsCount').textContent = list.length + ' item' + (list.length > 1 ? 's' : '');
+  $('#dealsCount').textContent = list.length;
   $('#dealsGrid').innerHTML = list.slice(0, 24).map(p => `<article class="deal" data-open="${esc(p.id)}">
     <div class="deal-img"><img src="${img(p)}" alt="${esc(p.title)}" loading="lazy">${isHeld(p) ? '<span class="deal-hold">On hold</span>' : ''}</div>
     <div class="deal-b"><h4>${esc(p.title)}</h4><div class="deal-row"><b>${p.price == null ? 'Ask' : fmt(p.price)}</b>${p.price != null && !isHeld(p) ? `<button class="deal-add" data-add="${esc(p.id)}" aria-label="Add to cart">${ic('plus')}</button>` : ''}</div></div></article>`).join('');
@@ -129,25 +130,25 @@ function renderChips() {
   $('#chips').innerHTML = (saved.size ? [{ id: 'saved', short: 'Saved' }] : []).concat(all).map(c => {
     const on = c.id === 'saved' ? state.saved : (!state.saved && state.cat === c.id);
     const n = c.id === 'all' ? P.length : c.id === 'saved' ? [...saved].filter(byId).length : P.filter(p => p.category === c.id).length;
-    return `<button class="chip ${on ? 'on' : ''}" data-c="${c.id}">${c.id === 'saved' ? ic('heart') : ''}${esc(c.short || c.name)}<span class="n">${n}</span></button>`;
+    const ph = P.find(p => (c.id === 'saved' ? saved.has(p.id) : c.id !== 'all' && p.category === c.id) && !isSold(p) && (p.images || []).length);
+    return `<button class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-c="${c.id}">${ph ? `<img src="${img(ph)}" alt="">` : `<span class="all">${ic('grid')}</span>`}<span>${esc(c.id === 'all' ? 'Everything' : c.name || c.short)}<small>${n}</small></span></button>`;
   }).join('');
   $$('#chips .chip').forEach(b => b.onclick = () => b.dataset.c === 'saved' ? showSaved() : pickCat(b.dataset.c, true));
 }
-function goShop() { const y = $('#shop').getBoundingClientRect().top + scrollY - (isM() ? 8 : 60); scrollTo({ top: y, behavior: 'smooth' }); }
+function goShop() { const y = $('#shop').getBoundingClientRect().top + scrollY - (isM() ? 62 : 72); scrollTo({ top: y, behavior: 'smooth' }); }
 function pickCat(id, stay) { state.cat = id; state.saved = false; renderChips(); render(); if (!stay) goShop(); else { const c = [...$$('.chip')].find(x => x.classList.contains('on')); c && c.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } }
-function pickBudget(id) { state.budget = BUDGETS.find(b => b.id === id); state.cat = 'all'; state.saved = false; renderChips(); render(); goShop(); }
 function showSaved() { if (!saved.size) { toast('Tap the heart on any product to save it'); return; } state.saved = true; state.cat = 'all'; renderChips(); render(); goShop(); }
-function clearF(k) { if (k === 'budget') state.budget = null; if (k === 'q') { state.q = ''; $$('.qinput').forEach(i => i.value = ''); } if (k === 'lots') { state.lots = false; $('#lotsOnly').checked = false; } render(); }
+function clearF(k) { if (k === 'budget') { state.budget = null; $('#budget').value = ''; } if (k === 'q') { state.q = ''; $$('.qinput').forEach(i => i.value = ''); } if (k === 'lots') { state.lots = false; $('#lotsOnly').checked = false; } render(); }
 
 function priceHTML(p) {
-  if (p.price === null || p.price === undefined || p.price === '') return `<span class="price ask">Ask for price</span>`;
-  return `<span class="price">${p.price_from ? '<small class="from">Starting at</small>' : ''}${fmt(p.price)}</span>${p.msrp ? `<span class="msrp">${fmt(p.msrp)}</span>` : ''}`;
+  if (p.price === null || p.price === undefined || p.price === '') return `<span class="price ask">Price on request</span>`;
+  return `<span class="price">${p.price_from ? '<small class="from">from </small>' : ''}${fmt(p.price)}</span>${p.msrp ? `<span class="msrp">${fmt(p.msrp)}</span>` : ''}`;
 }
 function btnHTML(p, long) {
   if (isSold(p)) return '<button class="add sold" disabled>Sold out</button>';
   if (isHeld(p)) return `<button class="add hold" disabled>${ic('clock')}On hold</button>`;
-  if (p.price === null || p.price === undefined || p.price === '') return `<button class="add ask" data-ask="${esc(p.id)}">${ic('wa')}Ask price</button>`;
-  return `<button class="add" data-add="${esc(p.id)}">${ic(long ? 'cart' : 'plus')}${long ? 'Add to cart · ' + fmt(p.price) : 'Add<span class="lbl-long">&nbsp;to cart</span>'}</button>`;
+  if (p.price === null || p.price === undefined || p.price === '') return `<button class="add ask" data-ask="${esc(p.id)}">${ic('wa')}Ask for price</button>`;
+  return `<button class="add" data-add="${esc(p.id)}">${long ? 'Add to cart' : 'Add to cart'}</button>`;
 }
 
 function render() {
@@ -162,30 +163,35 @@ function render() {
   const tags = []; if (state.budget) tags.push(`<button data-clear="budget">${state.budget.label} ${ic('x')}</button>`);
   if (state.q) tags.push(`<button data-clear="q">"${esc(state.q)}" ${ic('x')}</button>`); if (state.lots) tags.push(`<button data-clear="lots">Bulk lots ${ic('x')}</button>`);
   const avail = list.filter(p => !isSold(p)).length;
-  $('#resLine').innerHTML = `<span>${avail} available${list.length > avail ? ` · ${list.length - avail} sold` : ''}</span>${tags.join('')}`;
+  $('#resLine').innerHTML = `<span>${avail} available${list.length > avail ? `, ${list.length - avail} sold` : ''}</span>${tags.join('')}`;
   $$('#resLine [data-clear]').forEach(b => b.onclick = () => clearF(b.dataset.clear));
+  const lead = list.length > 4 && state.cat === 'all' && !state.saved && !state.q && !state.lots && !state.budget && s === 'feat';
   $('#grid').innerHTML = list.length ? list.map((p, i) => {
-    const sold = isSold(p), n = (p.images || []).length, q = p.kind === 'item' ? null : p.quantity, lw = typeof q === 'number' && q > 0 && q <= 2;
-    return `<article class="card" style="animation-delay:${i * 55}ms">
-      <div class="media" data-open="${esc(p.id)}"><img src="${img(p)}" alt="${esc(p.title)}" loading="${i < 4 ? 'eager' : 'lazy'}">
-        <div class="p-tl">${pill(p)}</div>
-        <button class="heart ${saved.has(p.id) ? 'on' : ''}" data-save="${esc(p.id)}" aria-label="Save">${ic('heart')}</button>
-        ${pct(p) ? `<div class="off">-${pct(p)}%<small>MSRP</small></div>` : ''}
-        ${p.hot && !sold ? `<span class="hot">${ic('flame')}Hot</span>` : ''}
-        ${n > 1 ? `<span class="img-count">${ic('image')}${n}</span>` : ''}
-        ${sold ? '<div class="sold-ov">Sold out</div>' : isHeld(p) ? '<div class="reserved-ov">On hold</div>' : ''}
-      </div>
+    const sold = isSold(p), q = p.kind === 'item' ? null : p.quantity, big = lead && i === 0;
+    return `<article class="card ${big ? 'big' : ''} ${sold ? 'is-sold' : ''}">
+      <div class="media" data-open="${esc(p.id)}"><img src="${img(p)}" alt="" loading="${i < 4 ? 'eager' : 'lazy'}">${stateTag(p)}
+        <button class="heart ${saved.has(p.id) ? 'on' : ''}" data-save="${esc(p.id)}" aria-label="Save ${esc(p.title)}">${ic('heart')}</button>
+        <div class="price-tag">${priceHTML(p)}</div></div>
       <div class="body">
-        <div class="meta"><span>${esc(catName(p.category))}</span><span>${KIND[p.kind] || ''}</span></div>
-        <h3 data-open="${esc(p.id)}">${esc(p.title)}</h3>
-        <div class="specs"><span>${ic('box')}${esc(uLabel(p))}</span></div>
-        ${!sold && typeof q === 'number' && q > 1 ? `<div class="stock"><div class="bar"><i style="width:${Math.min(100, q * 20)}%"></i></div><b class="${lw ? '' : 'ok'}">${q} left</b></div>` : (!sold && lw ? `<div class="stock"><div class="bar"><i style="width:15%"></i></div><b>Only ${q} left</b></div>` : '')}
-        <div class="price-row">${priceHTML(p)}</div>
+        <h3><button data-open="${esc(p.id)}">${esc(p.title)}</button></h3>
+        <p class="meta">${esc(kindLine(p))}${!sold && typeof q === 'number' && q > 0 ? `<span class="${q <= 2 ? 'few' : ''}">${q <= 2 ? 'Only ' : ''}${q} left</span>` : ''}${pct(p) ? `<span class="few">${pct(p)}% off retail</span>` : ''}</p>
+        ${big ? `<p class="desc">${esc(p.description || '')}</p>` : ''}
         ${btnHTML(p)}
       </div></article>`;
-  }).join('') : `<div class="empty">${ic('box')}Nothing matches those filters right now.<br>New merchandise drops all the time.</div>`;
+  }).join('') + `<div class="fill" id="fill"><div><h3>Looking for something else?</h3><p>Tell us what you resell and we’ll message you when it lands.</p></div><button class="btn btn-line js-ask">${ic('wa')}Message us</button></div>`
+    : `<div class="empty"><h3>Nothing matches those filters</h3><p>Clear a filter to see more, or message us and we’ll tell you what’s coming in.</p></div>`;
+  const askB = $('#grid .js-ask'); if (askB) askB.onclick = () => wa(`Hi ${S.store_name || 'Legra Liquidations'}! I'm looking for something I didn't see on your website: `);
+  fitFill();
   bindCards($('#grid'));
 }
+// the closing tile takes whatever columns the last row leaves empty
+function fitFill() {
+  const f = $('#fill'); if (!f) return;
+  const cols = getComputedStyle($('#grid')).gridTemplateColumns.split(' ').length, big = $('#grid .big');
+  const cells = $$('#grid .card').length + (big ? (cols > 2 ? 3 : 0) : 0);
+  f.style.gridColumn = 'span ' + (cols - cells % cols);
+}
+addEventListener('resize', fitFill);
 function bindCards(root) {
   root.querySelectorAll('[data-open]').forEach(el => el.onclick = e => { if (e.target.closest('[data-save],[data-add]')) return; openP(el.dataset.open); });
   root.querySelectorAll('[data-save]').forEach(el => el.onclick = e => { e.stopPropagation(); toggleSave(el.dataset.save, el); });
@@ -197,7 +203,7 @@ function askPrice(id) { const p = byId(id); wa(`Hi! I'm interested in "${p.title
 let qt; $$('.qinput').forEach(inp => inp.addEventListener('input', e => { state.q = e.target.value.toLowerCase().trim(); $$('.qinput').forEach(o => { if (o !== e.target) o.value = e.target.value; }); clearTimeout(qt); qt = setTimeout(() => { render(); if (!isM()) goShop(); }, 180); }));
 $('#lotsOnly').addEventListener('change', e => { state.lots = e.target.checked; render(); });
 $('#sort').addEventListener('change', e => { state.sort = e.target.value; render(); });
-$('#searchBtn').onclick = () => { goShop(); setTimeout(() => $('#mq').focus({ preventScroll: true }), 450); };
+$('#searchBtn').onclick = () => { goShop(); setTimeout(() => $('#mq').focus(), 450); };
 
 /* ---------- saved ---------- */
 function toggleSave(id, btn) {
@@ -227,7 +233,7 @@ function drawCart() {
   const n = cart.reduce((a, c) => a + c.q, 0); $$('.cnt').forEach(e => { e.textContent = n || ''; e.dataset.n = n; });
   $('#dCount').textContent = n + ' item' + (n !== 1 ? 's' : '');
   if (drawerView === 'done') return;
-  if (!cart.length) { drawerView = 'cart'; $('#items').innerHTML = `<div class="d-empty">${ic('box')}<b style="color:var(--navy);font-size:18px">Your cart is empty</b><p style="margin:6px 0 18px">Grab a deal before someone else does.</p><a href="#shop" data-close class="btn btn-navy">Shop now</a></div>`; $('#dfoot').innerHTML = ''; bindClose(); return; }
+  if (!cart.length) { drawerView = 'cart'; $('#items').innerHTML = `<div class="d-empty"><h4>Your cart is empty</h4><p>Add a pallet, tote or single item to start an order.</p><a href="#shop" data-close class="btn btn-navy">See what’s in stock</a></div>`; $('#dfoot').innerHTML = ''; bindClose(); return; }
   if (drawerView === 'checkout') return drawCheckout();
   $('#items').innerHTML = cart.map(c => { const p = byId(c.id); return `<div class="ci"><img src="${img(p)}" alt=""><div class="mid"><h4>${esc(p.title)}</h4><small>${esc(p.condition || KIND[p.kind] || '')} · ${esc(uLabel(p))}</small><div><div class="qty"><button data-q="-1" data-id="${esc(p.id)}" aria-label="Less">${ic('minus')}</button><b>${c.q}</b><button data-q="1" data-id="${esc(p.id)}" aria-label="More">${ic('plus')}</button></div></div></div><div style="text-align:right"><div class="p">${fmt(p.price * c.q)}</div><button class="rm" data-rm="${esc(p.id)}">${ic('trash')}Remove</button></div></div>`; }).join('');
   $$('#items [data-q]').forEach(b => b.onclick = () => { const it = cart.find(c => c.id === b.dataset.id), p = byId(b.dataset.id), d = +b.dataset.q; if (d > 0 && it.q >= maxQ(p)) { toast('Only ' + maxQ(p) + ' available'); return; } it.q += d; if (it.q <= 0) cart = cart.filter(c => c !== it); saveCart(); drawCart(); });
@@ -314,10 +320,11 @@ function openP(id) {
     <div class="gal" id="gal">${ims.map(u => `<img src="${u}" alt="${esc(p.title)}">`).join('')}</div>
     ${ims.length > 1 ? `<button class="gal-nav l d-only" data-g="-1" aria-label="Previous">${ic('chevl')}</button><button class="gal-nav r d-only" data-g="1" aria-label="Next">${ic('chev')}</button><div class="gal-dots">${ims.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
   </div>
-  <div class="m-body"><div style="display:flex;gap:6px;flex-wrap:wrap">${pill(p)}${p.condition ? `<span class="pill soft">${KIND[p.kind] || ''}</span>` : ''}${p.hot && !isSold(p) ? `<span class="pill red">${ic('flame')}Hot</span>` : ''}${isSold(p) ? '<span class="pill navy">Sold out</span>' : isHeld(p) ? '<span class="pill gold">On hold</span>' : ''}</div>
-  <h2>${esc(p.title)}</h2><p class="desc">${esc(p.description || '')}</p>
-  <div class="kv"><div>${ic('box')}<span>Contents<b>${esc(uLabel(p))}</b></span></div><div>${ic('dollar')}<span>Price<b>${p.price == null ? 'Ask us' : (p.price_from ? 'From ' : '') + fmt(p.price)}</b></span></div>
-  ${p.msrp ? `<div>${ic('tag')}<span>Retail value<b>${fmt(p.msrp)}</b></span></div><div>${ic('trend')}<span>You save<b style="color:var(--green)">${pct(p)}%</b></span></div>` : `<div>${ic('layers')}<span>Category<b>${esc(catName(p.category))}</b></span></div><div>${ic('pin')}<span>Pickup<b>${esc(S.pickup_note || 'By appointment')}</b></span></div>`}</div>
+  <div class="m-body">${stateTag(p)}
+  <h2 id="mTitle">${esc(p.title)}</h2>
+  <div class="m-price"><div class="price-tag">${priceHTML(p)}</div>${pct(p) ? `<span>${pct(p)}% off retail</span>` : ''}</div>
+  <p class="desc">${esc(p.description || '')}</p>
+  <dl class="kv"><div><dt>You get</dt><dd>${esc(uLabel(p))}</dd></div><div><dt>Condition</dt><dd>${esc(p.condition || 'Ask us')}</dd></div><div><dt>Category</dt><dd>${esc(catName(p.category))}</dd></div><div><dt>Pickup</dt><dd>${esc(S.pickup_note || 'By appointment')}</dd></div></dl>
   ${manifestHTML(p)}
   <div class="m-cta"><button class="heart ${saved.has(p.id) ? 'on' : ''}" data-save="${esc(p.id)}" aria-label="Save">${ic('heart')}</button><button class="heart" id="shareBtn" aria-label="Share">${ic('ext')}</button>
   ${btnHTML(p, true)}</div>
@@ -359,8 +366,8 @@ function calc() {
   $('#oThru').textContent = t + '%'; $('#oFee').textContent = f + '%';
   const rev = r * t / 100, fees = rev * f / 100, profit = rev - fees - p.price, roi = Math.round(profit / p.price * 100);
   $('#oCost').textContent = fmt(p.price); $('#oRev').textContent = fmt(rev); $('#oFees').textContent = '−' + fmt(fees);
-  animNum($('#oProfit'), profit); $('#oProfit').style.color = profit < 0 ? '#ff8a8a' : 'var(--gold)';
-  $('#oRoi').innerHTML = ic('trend') + roi + '% ROI'; $('#oRoi').style.cssText = profit < 0 ? 'background:rgba(224,36,47,.2);color:#ff9b9b' : '';
+  animNum($('#oProfit'), profit); $('#oProfit').classList.toggle('neg', profit < 0);
+  $('#oRoi').textContent = roi + '% return on cost';
 }
 
 /* ---------- forms -> WhatsApp ---------- */

@@ -1,12 +1,2 @@
-@font-face{font-family:'Barlow';src:url(../assets/fonts/Barlow-Regular.woff2) format('woff2');font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:'Barlow';src:url(../assets/fonts/Barlow-Medium.woff2) format('woff2');font-weight:500;font-style:normal;font-display:swap}
-@font-face{font-family:'Barlow';src:url(../assets/fonts/Barlow-SemiBold.woff2) format('woff2');font-weight:600;font-style:normal;font-display:swap}
-@font-face{font-family:'Barlow';src:url(../assets/fonts/Barlow-Bold.woff2) format('woff2');font-weight:700;font-style:normal;font-display:swap}
-@font-face{font-family:'Barlow Condensed';src:url(../assets/fonts/BarlowCondensed-Bold.woff2) format('woff2');font-weight:600;font-style:normal;font-display:swap}
-@font-face{font-family:'Barlow Condensed';src:url(../assets/fonts/BarlowCondensed-Bold.woff2) format('woff2');font-weight:700;font-style:normal;font-display:swap}
-@font-face{font-family:'Barlow Condensed';src:url(../assets/fonts/BarlowCondensed-ExtraBold.woff2) format('woff2');font-weight:800;font-style:normal;font-display:swap}
-@font-face{font-family:'Barlow Condensed';src:url(../assets/fonts/BarlowCondensed-Black.woff2) format('woff2');font-weight:900;font-style:normal;font-display:swap}
-@font-face{font-family:'Barlow Condensed';src:url(../assets/fonts/BarlowCondensed-ExtraBoldItalic.woff2) format('woff2');font-weight:800;font-style:italic;font-display:swap}
-@font-face{font-family:'Barlow Condensed';src:url(../assets/fonts/BarlowCondensed-BlackItalic.woff2) format('woff2');font-weight:900;font-style:italic;font-display:swap}
-@font-face{font-family:'Graduate';src:url(../assets/fonts/Graduate-Regular.woff2) format('woff2');font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:'Kaushan Script';src:url(../assets/fonts/KaushanScript-Regular.woff2) format('woff2');font-weight:400;font-style:normal;font-display:swap}
+/* Archivo variable: one family, width axis 62–125% and weight 100–900 (SIL OFL, see assets/fonts/Archivo-OFL.txt) */
+@font-face{font-family:'Archivo';src:url(../assets/fonts/Archivo.woff2) format('woff2');font-weight:100 900;font-stretch:62% 125%;font-style:normal;font-display:swap}
