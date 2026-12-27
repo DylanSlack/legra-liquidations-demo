@@ -446,3 +446,5 @@ table.man{width:100%;border-collapse:collapse;font-size:14.5px}
 /* with the cart or a product open, keep the toast off the action buttons */
 body.lock .toast{top:16px;bottom:auto}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
+
+.co-or{font-size:12px;color:var(--muted);text-align:center;margin:10px 0 12px;line-height:1.45}

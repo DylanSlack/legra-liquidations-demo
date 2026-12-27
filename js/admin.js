@@ -388,14 +388,14 @@ function orderRow(o) {
   const items = o.items || [];
   return `<div class="oi" data-order="${esc(o.id)}"><div class="row"><b class="sp">${esc(o.customer_name || 'Customer')}</b>${oPill(o.status)}</div>
     <div class="its">${items.map(i => `${i.qty}× ${esc(i.title)}`).join(', ')}</div>
-    <div class="row"><span class="tot">${money(o.subtotal)}</span><span class="sp"></span><span class="sub">${o.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'} · ${ago(o.created_at)}</span></div></div>`;
+    <div class="row"><span class="tot">${money(o.subtotal)}</span><span class="sp"></span><span class="sub">${o.payment === 'card' ? (o.status === 'paid' || o.status === 'done' ? 'Paid by card · ' : 'Card checkout · ') : ''}${o.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'} · ${ago(o.created_at)}</span></div></div>`;
 }
 function vOrders() {
   setNav('orders'); setTitle('Orders');
   const F = [['open', 'Open', o => !['done', 'cancelled'].includes(o.status)], ...OSTATUS.map(([k, l]) => [k, l, o => (o.status || 'new') === k]), ['all', 'Todos', () => true]];
   const cur = F.find(f => f[0] === oFilter) || F[0];
   view.innerHTML = `<div class="row"><h1 class="h1 hc sp">Orders</h1><button class="qbtn" id="oRef" aria-label="Refresh">${ic('refresh')}</button></div>
-  <p class="sub">Orders show up here when a customer sends their cart on WhatsApp from the store.</p>
+  <p class="sub">Orders show up here when a customer sends their cart on WhatsApp or pays by card in the store.</p>
   <div class="chips">${F.map(([k, l, fn]) => `<button class="chip ${oFilter === k ? 'on' : ''}" data-of="${k}">${l}<span class="n">${O.filter(fn).length}</span></button>`).join('')}</div>
   <div class="plist" style="grid-template-columns:1fr">${O.filter(cur[2]).map(orderRow).join('') || `<div class="card empty">${ic('receipt')}No orders in this view.</div>`}</div>`;
   $$('[data-of]').forEach(b => b.onclick = () => { oFilter = b.dataset.of; vOrders(); });
@@ -414,6 +414,8 @@ function vOrder(id) {
     <div><span>Name</span><b>${esc(o.customer_name || '—')}</b></div><div><span>Phone</span><b>${esc(o.phone || '—')}</b></div>
     <div><span>Fulfillment</span><b>${o.fulfillment === 'delivery' ? 'Delivery' + (o.zip ? ' · ZIP ' + esc(o.zip) : '') : 'Warehouse pickup'}</b></div>
     <div><span>Date</span><b>${o.created_at ? new Date(o.created_at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</b></div>
+    <div><span>Payment</span><b>${o.payment === 'card' ? (o.paid_at ? `Card (Stripe) · ${money(o.amount_paid)} on ${new Date(o.paid_at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}` : o.status === 'cancelled' ? 'Card checkout not completed' : 'Card checkout in progress') : 'Arranged on WhatsApp'}</b></div>
+    ${o.email ? `<div><span>Email</span><b>${esc(o.email)}</b></div>` : ''}
     ${o.note ? `<div><span>Note</span><b style="font-weight:500">${esc(o.note)}</b></div>` : ''}</div>
     ${waNum ? `<div class="row" style="margin-top:14px"><a class="btn b-green sm sp" href="https://wa.me/${waNum}" target="_blank" rel="noopener">${ic('wa')}WhatsApp</a><a class="btn b-ghost sm sp" href="tel:${esc(o.phone)}">${ic('phone')}Call</a></div>` : ''}</div>
   <div class="fgrp"><h3>${ic('box')}Products</h3>${(o.items || []).map(i => { const p = P.find(x => x.id === i.id); return `<div class="oitem">${p && thumb(p) ? `<img src="${thumb(p)}" alt="">` : `<img alt="">`}<span class="t">${i.qty}× ${esc(i.title)}${p ? `<br><small class="sub">${ST[p.status] || ''}</small>` : '<br><small class="sub">Product deleted</small>'}</span><b>${money(i.price * i.qty)}</b></div>`; }).join('')}
@@ -461,7 +463,8 @@ function vSettings() {
     ${f('pickup_note', 'Pickup note', 'Pickup by appointment')}</div>
   <div class="fgrp"><h3>${ic('card')}Payment methods</h3><p class="help">Shown at checkout. Bank details are NOT published; you send them privately.</p>
     <div class="fld"><label>Accepted payment methods <i>(one per line)</i></label><textarea class="in" id="payM" style="min-height:110px">${esc((s.payment_methods || []).join('\n'))}</textarea></div>
-    <div class="fld"><label>Note for the customer</label><input class="in" id="payN" value="${esc(s.payment_note || '')}"></div></div>
+    <div class="fld"><label>Note for the customer</label><input class="in" id="payN" value="${esc(s.payment_note || '')}"></div>
+    <label class="tg" style="margin-top:12px"><span class="tx"><b>Online card payments (Stripe)</b><small>${D.mode === 'live' ? 'Customers picking up can pay by card, Apple Pay or Google Pay at checkout. Paid orders are marked Paid and the products Sold automatically.' : 'Available once the store is connected to the database (live mode) and Stripe is set up.'}</small></span><input type="checkbox" id="payCard" ${s.card_checkout ? 'checked' : ''} ${D.mode === 'live' ? '' : 'disabled'}><i></i></label></div>
   <div class="fgrp"><h3>${ic('play')}Social media and Whatnot</h3>
     ${f('whatnot_url', 'Whatnot link', 'https://www.whatnot.com/user/…', 'url')}
     ${f('instagram_url', 'Instagram', 'https://instagram.com/…', 'url')}
@@ -514,6 +517,7 @@ function vSettings() {
     s.shows = s.shows.filter(x => x.title && x.date);
     s.faq = s.faq.filter(q => q[0] && q[1]);
     s.payment_methods = $('#payM').value.split('\n').map(x => x.trim()).filter(Boolean); s.payment_note = $('#payN').value.trim();
+    s.card_checkout = D.mode === 'live' && $('#payCard').checked;
     const btn = $('#saveSet'); btn.disabled = true;
     try { await D.saveSettings(s); S = s; dirty = false; toast('Settings saved'); vSettings(); } catch (er) { toast(errMsg(er), true); btn.disabled = false; }
   };

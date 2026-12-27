@@ -1,0 +1,10 @@
+# Solo se usa al publicar las funciones con la CLI de Supabase:
+#   supabase functions deploy checkout stripe-webhook --project-ref <ref>
+# Ninguna de las dos pide sesión: "checkout" la llama la tienda (visitantes)
+# y "stripe-webhook" la llama Stripe (se valida con la firma).
+
+[functions.checkout]
+verify_jwt = false
+
+[functions.stripe-webhook]
+verify_jwt = false

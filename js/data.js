@@ -182,6 +182,20 @@
       demo.orders = demo.orders.filter(x => x.id !== id); writeLS();
     },
 
+    /* ---------- pagos con tarjeta (Stripe, solo modo live) ---------- */
+    // La Edge Function "checkout" lee los precios de la base de datos; aquí solo van ids y cantidades.
+    async checkout(action, payload = {}) {
+      if (!LIVE) throw new Error('Card payments need the live store.');
+      const r = await fetch(cfg.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseAnonKey },
+        body: JSON.stringify(Object.assign({ action }, payload))
+      });
+      let data = {}; try { data = await r.json(); } catch (e) { /* respuesta vacía */ }
+      if (!r.ok) { const er = new Error(data.error || 'Payment service unavailable'); er.status = r.status; er.data = data; throw er; }
+      return data;
+    },
+
     /* ---------- analítica ---------- */
     // type: visit | view | cart | order | contact
     track(type, extra = {}) {

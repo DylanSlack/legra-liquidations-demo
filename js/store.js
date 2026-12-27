@@ -267,17 +267,53 @@ function drawCheckout() {
   <form class="co-form" id="coForm">
     <div><label>Your name</label><input name="name" required autocomplete="name" value="${esc(f.name || '')}"></div>
     <div><label>Phone / WhatsApp</label><input name="phone" type="tel" required autocomplete="tel" value="${esc(f.phone || '')}"></div>
+    ${cardOn() ? `<div><label>Email (optional, for your receipt)</label><input name="email" type="email" autocomplete="email" value="${esc(f.email || '')}"></div>` : ''}
     ${fulfil === 'delivery' ? `<div><label>Delivery ZIP code</label><input name="zip" inputmode="numeric" required value="${esc(f.zip || '')}"></div>` : ''}
     <div><label>Notes (optional)</label><textarea name="note" placeholder="${fulfil === 'pickup' ? 'Best day/time to pick up…' : 'Address details, questions…'}"></textarea></div>
     <div class="co-sum">${cart.map(c => { const p = byId(c.id); return `<div><span>${c.q} × ${esc(p.title)}</span><b>${fmt(p.price * c.q)}</b></div>`; }).join('')}<div style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>${fulfil === 'pickup' ? 'Local pickup' : 'Delivery (quoted)'}</span><b>${fmt(subtotal())}</b></div></div>
   </form>`;
-  $('#dfoot').innerHTML = `${payHTML()}<button class="btn btn-wa" style="width:100%" id="coSend">${ic('wa')}Place order on WhatsApp</button><p style="font-size:12px;color:var(--muted);text-align:center;margin-top:10px">No payment is taken on this site. ${esc(S.payment_note || '')}</p>`;
+  $('#dfoot').innerHTML = cardOn()
+    ? `<button class="btn btn-gold" style="width:100%" id="coCard">${ic('card')}Pay now with card · ${fmt(subtotal())}</button><p class="co-or">Card, Apple Pay or Google Pay. Secure checkout by Stripe. Items are held for you for 30 minutes while you pay.</p><button class="btn btn-wa" style="width:100%" id="coSend">${ic('wa')}Or order on WhatsApp and pay at pickup</button>`
+    : `${payHTML()}<button class="btn btn-wa" style="width:100%" id="coSend">${ic('wa')}Place order on WhatsApp</button><p style="font-size:12px;color:var(--muted);text-align:center;margin-top:10px">No payment is taken on this site. ${esc(S.payment_note || '')}</p>`;
   $('#coBack').onclick = () => { drawerView = 'cart'; drawCart(); };
   $('#coSend').onclick = sendOrder;
+  if ($('#coCard')) $('#coCard').onclick = payCard;
 }
 function payHTML() {
   const m = S.payment_methods || []; if (!m.length) return '';
   return `<div class="pay-box"><b>${ic('card')}Accepted payments</b><div class="pay-tags">${m.map(x => `<span>${esc(x)}</span>`).join('')}</div></div>`;
+}
+const cardOn = () => D.mode === 'live' && !!S.card_checkout && fulfil === 'pickup';
+async function payCard() {
+  const form = $('#coForm'); if (!form.reportValidity()) return;
+  const fd = Object.fromEntries(new FormData(form)); LS.set('legra_buyer', { name: fd.name, phone: fd.phone, zip: fd.zip, email: fd.email });
+  const btn = $('#coCard'), h = btn.innerHTML; btn.disabled = true; btn.innerHTML = 'Opening secure checkout…';
+  try {
+    const r = await D.checkout('start', { items: cart.map(c => ({ id: c.id, qty: c.q })), name: fd.name, phone: fd.phone, email: fd.email || '', note: fd.note || '' });
+    D.track('order', { value: subtotal() });
+    location.href = r.url;
+  } catch (e) {
+    btn.disabled = false; btn.innerHTML = h;
+    toast(e.message || 'Payment could not start');
+    if (e.status === 409) { try { P = await D.products(); cleanCart(); render(); renderDeals(); drawCart(); } catch (er) { /* sin red */ } }
+  }
+}
+async function payReturn() {
+  const q = new URLSearchParams(location.search), sid = q.get('paid'), cancelled = q.get('checkout') === 'cancelled', oid = q.get('order');
+  if (!sid && !cancelled) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  if (cancelled) {
+    if (oid) { try { await D.checkout('cancel', { order_id: oid }); P = await D.products(); render(); renderDeals(); } catch (e) { /* el webhook lo libera igual */ } }
+    toast('Payment cancelled. Your cart is still here.'); openCart(); return;
+  }
+  cart = []; saveCart(); drawerView = 'done'; openCart();
+  $('#items').innerHTML = `<div class="co-done"><div class="big">${ic('clock')}</div><h4>Confirming your payment…</h4></div>`; $('#dfoot').innerHTML = '';
+  let r = null; for (let i = 0; i < 3 && !(r && r.paid); i++) { try { r = await D.checkout('status', { session_id: sid }); } catch (e) { /* reintenta */ } if (!(r && r.paid)) await new Promise(ok => setTimeout(ok, 1500)); }
+  $('#items').innerHTML = r && r.paid
+    ? `<div class="co-done"><div class="big">${ic('check')}</div><h4>Payment received!</h4><p>${(r.items || []).map(esc).join('<br>')}<br><b>${fmt(r.amount)}</b> paid. We'll text you to schedule your pickup${S.address ? ' at ' + esc(S.address) : ''}.</p><button class="btn btn-navy" data-close>Keep shopping</button></div>`
+    : `<div class="co-done"><div class="big">${ic('clock')}</div><h4>Thanks! We're confirming your payment</h4><p>If you were charged, your order is safe and we'll text you to schedule pickup. Questions? Message us on WhatsApp.</p><button class="btn btn-navy" data-close>Keep shopping</button></div>`;
+  bindClose();
+  try { P = await D.products(); render(); renderDeals(); } catch (e) { /* sin red */ }
 }
 async function sendOrder() {
   const form = $('#coForm'); if (!form.reportValidity()) return;
@@ -413,5 +449,6 @@ $$('.reveal').forEach(el => io.observe(el));
   D.track('visit');
   cleanCart(); renderChrome(); renderDeals(); renderChips(); render(); updSaved(); drawCart(); setupCalc();
   const m = location.hash.match(/^#p=(.+)$/); if (m) openP(decodeURIComponent(m[1]));
+  payReturn();
 })();
 })();

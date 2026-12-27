@@ -77,7 +77,39 @@ La llave anon es pública por diseño (va en el navegador). Lo que protege los d
 3. Se abre **WhatsApp** con el pedido escrito, dirigido al número de *Settings > WhatsApp*.
 4. En modo en vivo el pedido también queda en *Panel > Orders*, donde se marca Awaiting payment → Paid → Completed. Al marcarlo pagado, el panel ofrece marcar los productos como vendidos.
 
-**Pendiente (fase siguiente):** pagos en línea con Stripe (tarjeta, Apple Pay, Google Pay). Se hace con una Edge Function de Supabase y la cuenta de Stripe del cliente.
+## Pagos en línea con Stripe (tarjeta, Apple Pay, Google Pay)
+
+Ya está programado; solo funciona en **modo en vivo** y para **recogida local** (el delivery se cotiza, así que sigue por WhatsApp).
+
+**Cómo funciona:**
+1. En el checkout, el cliente toca **Pay now with card**. La tienda manda a la Edge Function `checkout` solo los ids y cantidades.
+2. La función lee los **precios reales de la base de datos** (nadie puede cambiar el precio desde el navegador), revisa que todo siga disponible, **aparta 30 minutos** los artículos de una sola unidad (salen "On hold"), crea el pedido como *Awaiting payment* y abre Stripe Checkout.
+3. Cuando Stripe confirma el pago, la función `stripe-webhook` marca el pedido **Paid** y los productos **Sold** (o resta la cantidad).
+4. Si el cliente cancela o no paga en 30 minutos, el pedido queda *Cancelled* y los artículos vuelven a estar disponibles solos.
+
+**Archivos:** `supabase/functions/checkout`, `supabase/functions/stripe-webhook`, `supabase/functions/_shared/common.ts`, `supabase/config.toml`. Las columnas nuevas están en la sección 10 de `schema.sql`.
+
+**Activarlo (después de tener Supabase en vivo):**
+1. El cliente crea su cuenta en https://dashboard.stripe.com y activa pagos (datos del negocio y banco). En *Settings > Payment methods* deja activos Cards, Apple Pay y Google Pay.
+2. Publicar las funciones (una vez, desde la carpeta del repo):
+   ```bash
+   npx supabase login
+   npx supabase functions deploy checkout stripe-webhook --project-ref <ref-del-proyecto>
+   ```
+3. En Stripe > *Developers > Webhooks* > *Add endpoint*:
+   - URL: `https://<ref-del-proyecto>.supabase.co/functions/v1/stripe-webhook`
+   - Eventos: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`
+   - Copiar el **Signing secret** (`whsec_...`).
+4. En Supabase > *Edge Functions > Secrets* agregar:
+   - `STRIPE_SECRET_KEY` = la llave secreta de Stripe (`sk_live_...`, o `sk_test_...` para probar)
+   - `STRIPE_WEBHOOK_SECRET` = el `whsec_...` del paso 3
+   - `SITE_URL` = la dirección pública de la tienda, sin `/` al final (ej. `https://legra-liquidations-demo.vercel.app`)
+   - `ALLOWED_ORIGINS` (opcional) = otras direcciones separadas por coma, ej. el dominio propio
+5. En el panel: *Settings > Payment methods* > activar **Online card payments (Stripe)** > *Save*.
+
+**Probar antes de cobrar de verdad:** usar las llaves `sk_test_...` y la tarjeta `4242 4242 4242 4242` (cualquier fecha futura y CVC). Al terminar, cambiar a `sk_live_...` y crear el webhook también en modo live (tiene otro `whsec_`).
+
+Stripe cobra su comisión por transacción (en EE. UU. normalmente 2.9% + 30¢ por tarjeta); revisa la tarifa vigente en stripe.com/pricing.
 
 ## Datos que faltan del cliente
 

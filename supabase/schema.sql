@@ -137,3 +137,22 @@ drop policy if exists "eventos: admin lee" on public.events;
 create policy "eventos: admin lee" on public.events for select using (public.is_admin());
 drop policy if exists "eventos: admin borra" on public.events;
 create policy "eventos: admin borra" on public.events for delete using (public.is_admin());
+
+-- 10) Pagos en línea con Stripe
+--     Las Edge Functions "checkout" y "stripe-webhook" usan la llave service_role
+--     (saltan RLS); el público nunca escribe estas columnas.
+alter table public.orders add column if not exists payment           text default 'whatsapp'; -- whatsapp | card
+alter table public.orders add column if not exists email             text;
+alter table public.orders add column if not exists stripe_session_id text unique;
+alter table public.orders add column if not exists amount_paid       numeric;
+alter table public.orders add column if not exists paid_at           timestamptz;
+alter table public.orders add column if not exists reserved_ids      text[] default '{}';
+alter table public.products add column if not exists reserved_until  timestamptz;
+
+-- Libera reservas vencidas (por si un webhook de "expired" no llega).
+create or replace function public.release_expired_holds()
+returns void language sql security definer set search_path = public as $$
+  update public.products set status = 'available', reserved_until = null
+  where status = 'reserved' and reserved_until is not null and reserved_until < now();
+$$;
+revoke all on function public.release_expired_holds() from public, anon, authenticated;
